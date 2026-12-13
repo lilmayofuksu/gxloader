@@ -37,6 +37,19 @@ void dcache_flush(void)
 			);
 }
 
+void icache_flush(void)
+{
+	//icache invalidate before jumping to freshly-loaded code (gen+redline do this
+	//in run_kernel in addition to dcache_flush; 0x31 = INV counterpart of dcache 0x32 CLR)
+	asm volatile(	"movi r7, 0x31;"
+			"sync;"
+			"mtcr r7, cr17;"
+			:
+			:
+			:"r7","memory"
+			);
+}
+
 
 void udelay(unsigned int usec)
 {

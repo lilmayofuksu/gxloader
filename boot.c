@@ -1,3 +1,4 @@
+extern void icache_flush(void);
 #include "stdio.h"
 #include "string.h"
 #include "config.h"
@@ -240,6 +241,7 @@ void run_kernel(u32 addr)
 	create_cmdline((const char*)bootstr_cmdline);
 	void (*theKernel) ( unsigned int, char*) = (void (*) (unsigned int, char*))addr;
 	dcache_flush();
+	icache_flush();  /* invalidate I-cache before kernel jump (gen+redline; verify 0x31 on HW) */
 	(*theKernel)(CMDLINE_MAGIC, (char *)bootstr_cmdline);  /* MAGIC */
 }
 
