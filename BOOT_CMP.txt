@@ -1,0 +1,2741 @@
+######################################################################
+FUNC: heap_init | ratio= 0.63 | heur= Same compilation unit
+--- OURS @2458394864 ---
+subi    r0, 8
+st      r14, (r0, 8+var_8)
+st      r15, (r0, 8+var_4)
+mov     r14, r3
+lrw     r7, =heap_inited {off_92882124}
+ld      r7, (r7, 0)
+cmpnei  r7, 0
+bt      loc_92882116
+loc_92882100:
+jsri    =qm_malloc_init {off_92882128}
+lrw     r7, =mem_block {off_9288212C}
+st      r2, (r7, 0)
+cmpnei  r2, 0
+bt      loc_92882110
+loc_9288210a:
+lrw     r2, =dword_92889218 {off_92882130}
+mov     r3, r14
+bsr     printf
+loc_92882110:
+lrw     r7, =heap_inited {off_92882124}
+movi    r6, 1
+st      r6, (r7, 0)
+loc_92882116:
+ld      r15, (r0, 8+var_4)
+ld      r14, (r0, 8+var_8)
+addi    r0, 8
+jmp     r15
+--- GEN @2482395284 (sub_93F65894) ---
+subi    r0, 0x10
+st      r13, (r0, 0x10+var_10)
+st      r14, (r0, 0x10+var_C)
+st      r15, (r0, 0x10+var_8)
+mov     r14, r2
+mov     r13, r3
+ld      r6, (r2, 0x18)
+bmaski  r7, 0x18
+cmphs   r7, r6
+bf      loc_93F658C8
+loc_93f658a8:
+ld      r6, (r2, 4)
+ld      r7, (r2, 0xC)
+cmphs   r6, r7
+bf      loc_93F658B2
+loc_93f658b0:
+bsr     sub_93F65858
+loc_93f658b2:
+ld      r7, (r14, 0x18)
+lsli    r7, 8
+st      r7, (r14, 0x18)
+ld      r6, (r14, 4)
+ld      r7, (r14, 0x14)
+lsli    r7, 8
+ld.b    r5, (r6, 0)
+or      r7, r5
+st      r7, (r14, 0x14)
+addi    r6, 1
+st      r6, (r14, 4)
+loc_93f658c8:
+ld      r7, (r14, 0x18)
+lsri    r7, 0xB
+ld.h    r13, (r13, 0)
+mult    r7, r13
+st      r7, (r14, 0x1C)
+ld      r6, (r14, 0x14)
+cmphs   r6, r7
+mvcv    r2
+ld      r15, (r0, 0x10+var_8)
+ld      r14, (r0, 0x10+var_C)
+ld      r13, (r0, 0x10+var_10)
+addi    r0, 0x10
+jmp     r15
+######################################################################
+FUNC: qm_malloc_init | ratio= 0.991 | heur= Same nodes, edges, loops and strongly connected components
+--- OURS @2458392460 ---
+subi    r0, 0x10
+st      r12, (r0, 0x10+var_10)
+st      r13, (r0, 0x10+var_C)
+st      r14, (r0, 0x10+var_8)
+st      r15, (r0, 0x10+var_4)
+mov     r14, r2
+addi    r14, 0xF
+movi    r7, 0xF
+andn    r14, r7
+mov     r6, r14
+subu    r6, r2
+cmphs   r3, r6
+bf      loc_9288181E
+loc_928817a6:
+mov     r12, r2
+subu    r12, r14
+addu    r12, r3
+movi    r6, 0x1F
+cmphs   r6, r12
+bt      loc_9288181E
+loc_928817b2:
+andn    r12, r7
+lrw     r7, =0x51AF {dword_92881834}
+cmphs   r7, r12
+bt      loc_9288181E
+loc_928817ba:
+mov     r13, r14
+mov     r2, r14
+movi    r3, 0
+lrw     r4, =0x5194 {dword_92881838}
+jsri    =memset {off_9288183C}
+st      r12, (r14, 0)
+lrw     r5, =0x51B0 {dword_92881840}
+st      r5, (r14, 8)
+st      r5, (r14, 0xC)
+lrw     r5, =0xFFFFAE50 {dword_92881844}
+mov     r7, r5
+addu    r7, r12
+lrw     r5, =0x51A0 {dword_92881848}
+mov     r6, r5
+addu    r6, r14
+st      r6, (r14, 0x10)
+addu    r12, r14
+subi    r12, 8
+st      r12, (r14, 0x14)
+st      r7, (r6, 0)
+st      r7, (r12, 0)
+mov     r4, r14
+addi    r4, 0x1C
+movi    r5, 0x24
+addu    r5, r14
+movi    r6, 0
+movi    r2, 0x14
+lrw     r3, =0x413 {dword_9288184C}
+loc_928817f2:
+mov     r7, r6
+mult    r7, r2
+addi    r7, 0x18
+addu    r7, r14
+st      r7, (r4, 0)
+st      r7, (r5, 0)
+mov     r7, r4
+subi    r7, 4
+movi    r15, 0
+st      r15, (r7, 0)
+mov     r7, r5
+subi    r7, 4
+st      r15, (r7, 0)
+addi    r6, 1
+addi    r4, 0x14
+addi    r5, 0x14
+cmpne   r6, r3
+bt      loc_928817F2
+loc_92881816:
+mov     r2, r14
+ld      r3, (r14, 0x10)
+bsr     qm_insert_free
+br      loc_92881820
+loc_9288181e:
+movi    r13, 0
+loc_92881820:
+mov     r2, r13
+ld      r15, (r0, 0x10+var_4)
+ld      r14, (r0, 0x10+var_8)
+ld      r13, (r0, 0x10+var_C)
+ld      r12, (r0, 0x10+var_10)
+addi    r0, 0x10
+jmp     r15
+--- GEN @2482384548 (sub_93F62EA4) ---
+subi    r0, 0x10
+st      r12, (r0, 0x10+var_10)
+st      r13, (r0, 0x10+var_C)
+st      r14, (r0, 0x10+var_8)
+st      r15, (r0, 0x10+var_4)
+mov     r14, r2
+addi    r14, 0xF
+movi    r7, 0xF
+andn    r14, r7
+mov     r6, r14
+subu    r6, r2
+cmphs   r3, r6
+bf      loc_93F62F36
+loc_93f62ebe:
+mov     r12, r2
+subu    r12, r14
+addu    r12, r3
+movi    r6, 0x1F
+cmphs   r6, r12
+bt      loc_93F62F36
+loc_93f62eca:
+andn    r12, r7
+lrw     r7, =0x51AF {dword_93F62F4C}
+cmphs   r7, r12
+bt      loc_93F62F36
+loc_93f62ed2:
+mov     r13, r14
+mov     r2, r14
+movi    r3, 0
+lrw     r4, =0x5194 {dword_93F62F50}
+jsri    =sub_93F639D8 {off_93F62F54}
+st      r12, (r14, 0)
+lrw     r5, =0x51B0 {dword_93F62F58}
+st      r5, (r14, 8)
+st      r5, (r14, 0xC)
+lrw     r5, =0xFFFFAE50 {dword_93F62F5C}
+mov     r7, r5
+addu    r7, r12
+lrw     r5, =0x51A0 {dword_93F62F60}
+mov     r6, r5
+addu    r6, r14
+st      r6, (r14, 0x10)
+addu    r12, r14
+subi    r12, 8
+st      r12, (r14, 0x14)
+st      r7, (r6, 0)
+st      r7, (r12, 0)
+mov     r4, r14
+addi    r4, 0x1C
+movi    r5, 0x24
+addu    r5, r14
+movi    r6, 0
+movi    r2, 0x14
+lrw     r3, =0x413 {dword_93F62F64}
+loc_93f62f0a:
+mov     r7, r6
+mult    r7, r2
+addi    r7, 0x18
+addu    r7, r14
+st      r7, (r4, 0)
+st      r7, (r5, 0)
+mov     r7, r4
+subi    r7, 4
+movi    r15, 0
+st      r15, (r7, 0)
+mov     r7, r5
+subi    r7, 4
+st      r15, (r7, 0)
+addi    r6, 1
+addi    r4, 0x14
+addi    r5, 0x14
+cmpne   r6, r3
+bt      loc_93F62F0A
+loc_93f62f2e:
+mov     r2, r14
+ld      r3, (r14, 0x10)
+bsr     sub_93F62DC0
+br      loc_93F62F38
+loc_93f62f36:
+movi    r13, 0
+loc_93f62f38:
+mov     r2, r13
+ld      r15, (r0, 0x10+var_4)
+ld      r14, (r0, 0x10+var_8)
+ld      r13, (r0, 0x10+var_C)
+ld      r12, (r0, 0x10+var_10)
+addi    r0, 0x10
+jmp     r15
+######################################################################
+FUNC: arch_init | ratio= 0.502 | heur= Related compilation unit
+--- OURS @2458406700 ---
+subi    r0, 8
+st      r15, (r0, 8+var_8)
+bsr     board_init
+ld      r15, (r0, 8+var_8)
+addi    r0, 8
+jmp     r15
+--- GEN @2482403988 (sub_93F67A94) ---
+subi    r0, 8
+st      r15, (r0, 8+var_8)
+######################################################################
+FUNC: gpio_init | ratio= 0.51 | heur= Loop count
+--- OURS @2458407304 ---
+subi    r0, 0x20
+st      r8, (r0, 0x20+var_20)
+st      r9, (r0, 0x20+var_1C)
+st      r10, (r0, 0x20+var_18)
+st      r11, (r0, 0x20+var_14)
+st      r12, (r0, 0x20+var_10)
+st      r13, (r0, 0x20+var_C)
+st      r14, (r0, 0x20+var_8)
+st      r15, (r0, 0x20+var_4)
+subi    r0, 0x10
+lrw     r13, =g_gpio_table {off_92885284}
+mov     r7, r13
+movi    r10, 0
+bmaski  r5, 8
+lrw     r6, =0x3E8 {dword_92885288}
+loc_928851a6:
+ld.b    r4, (r7, 1)
+ld.b    r3, (r7, 0)
+and     r4, r3
+cmpne   r4, r5
+bf      loc_928851BA
+loc_928851b0:
+addi    r10, 1
+addi    r7, 4
+cmpne   r10, r6
+bt      loc_928851A6
+loc_928851b8:
+movi    r10, 0
+loc_928851ba:
+lrw     r7, =0xA0101C00 {dword_9288528C}
+lrw     r6, =0x3201 {dword_92885290}
+st.h    r6, (r7, 2)
+st.b    r10, (r7, 1)
+cmpnei  r10, 0
+bt      loc_928851CA
+loc_928851c6:
+st.b    r10, (r7, 0)
+br      loc_928851CE
+loc_928851ca:
+movi    r6, 1
+st.b    r6, (r7, 0)
+loc_928851ce:
+lrw     r9, =0xA0101C04 {dword_92885294}
+lrw     r14, =0xA0307000 {dword_92885298}
+movi    r11, 0
+mov     r12, r11
+lrw     r8, =g_gpio_table {off_92885284}
+movi    r7, 0x1F
+movi    r6, 1
+movi    r5, 0x3F
+movi    r1, 0x5F
+br      loc_92885266
+loc_928851e2:
+ld.b    r4, (r13, 0)
+st.b    r4, (r9, 0)
+ld.b    r4, (r13, 1)
+st.b    r4, (r9, 1)
+mov     r4, r12
+lsli    r4, 2
+addu    r4, r8
+ld.b    r4, (r4, 2)
+andi    r4, 1
+cmpnei  r4, 0
+bf      loc_92885260
+loc_928851f8:
+ld.b    r4, (r13, 1)
+cmphs   r7, r4
+bf      loc_92885204
+loc_928851fe:
+mov     r11, r4
+lrw     r14, =0xA0305000 {dword_9288529C}
+br      loc_92885236
+loc_92885204:
+cmphs   r5, r4
+bf      loc_92885210
+loc_92885208:
+mov     r11, r4
+subi    r11, 0x20
+lrw     r14, =0xA0306000 {dword_928852A0}
+br      loc_92885236
+loc_92885210:
+cmphs   r1, r4
+bf      loc_9288521E
+loc_92885214:
+lrw     r3, =0xFFFFFFC0 {dword_928852A4}
+mov     r11, r3
+addu    r11, r4
+lrw     r14, =0xA0307000 {dword_92885298}
+br      loc_92885236
+loc_9288521e:
+lrw     r2, =sub_9288A1C0 {off_928852A8}
+lrw     r3, =loc_9288A1EC {off_928852AC}
+lrw     r4, =0x91 {dword_928852B0}
+st      r1, (r0, 0x30+var_24)
+st      r5, (r0, 0x30+var_28)
+st      r6, (r0, 0x30+var_2C)
+st      r7, (r0, 0x30+var_30)
+jsri    =printf {off_928852B4}
+ld      r7, (r0, 0x30+var_30)
+ld      r6, (r0, 0x30+var_2C)
+ld      r5, (r0, 0x30+var_28)
+ld      r1, (r0, 0x30+var_24)
+loc_92885236:
+mov     r4, r12
+lsli    r4, 2
+addu    r4, r8
+ld.b    r3, (r4, 2)
+lsri    r3, 1
+andi    r3, 1
+cmpnei  r3, 0
+bf      loc_92885260
+loc_92885246:
+ld      r2, (r14, 0)
+mov     r3, r6
+lsl     r3, r11
+or      r2, r3
+st      r2, (r14, 0)
+ld.b    r4, (r4, 2)
+lsri    r4, 2
+andi    r4, 1
+cmpnei  r4, 0
+bf      loc_9288525E
+loc_9288525a:
+st      r3, (r14, 8)
+br      loc_92885260
+loc_9288525e:
+st      r3, (r14, 0xC)
+loc_92885260:
+addi    r12, 1
+addi    r13, 4
+addi    r9, 4
+loc_92885266:
+cmphs   r12, r10
+bf      loc_928851E2
+loc_9288526a:
+addi    r0, 0x10
+ld      r15, (r0, 0x20+var_4)
+ld      r14, (r0, 0x20+var_8)
+ld      r13, (r0, 0x20+var_C)
+ld      r12, (r0, 0x20+var_10)
+ld      r11, (r0, 0x20+var_14)
+ld      r10, (r0, 0x20+var_18)
+ld      r9, (r0, 0x20+var_1C)
+ld      r8, (r0, 0x20+var_20)
+addi    r0, 0x20
+jmp     r15
+--- GEN @2482402788 (sub_93F675E4) ---
+subi    r0, 0x20
+st      r8, (r0, 0x20+var_20)
+st      r9, (r0, 0x20+var_1C)
+st      r10, (r0, 0x20+var_18)
+st      r11, (r0, 0x20+var_14)
+st      r12, (r0, 0x20+var_10)
+st      r13, (r0, 0x20+var_C)
+st      r14, (r0, 0x20+var_8)
+st      r15, (r0, 0x20+var_4)
+lrw     r7, =dword_93F781D0 {off_93F676D0}
+movi    r11, 0
+bmaski  r5, 8
+lrw     r6, =0x3E8 {dword_93F676D4}
+loc_93f675fe:
+ld.b    r4, (r7, 1)
+ld.b    r3, (r7, 0)
+and     r4, r3
+cmpne   r4, r5
+bf      loc_93F67612
+loc_93f67608:
+addi    r11, 1
+addi    r7, 4
+loc_93f6760c:
+cmpne   r11, r6
+bt      loc_93F675FE
+loc_93f67610:
+movi    r11, 0
+loc_93f67612:
+lrw     r7, =0xA0102000 {dword_93F676D8}
+lrw     r6, =0x6770696F {dword_93F676DC}
+st      r6, (r7, 0)
+st.b    r11, (r7, 5)
+cmpnei  r11, 0
+bt      loc_93F67622
+loc_93f6761e:
+st.b    r11, (r7, 4)
+br      loc_93F67626
+loc_93f67622:
+movi    r6, 1
+st.b    r6, (r7, 4)
+loc_93f67626:
+lrw     r13, =dword_93F781D0 {off_93F676D0}
+lrw     r9, =0xA0102008 {dword_93F676E0}
+movi    r14, 0
+mov     r10, r14
+mov     r12, r14
+mov     r8, r13
+br      loc_93F676B4
+loc_93f67634:
+mov     r2, r9
+mov     r3, r13
+movi    r4, 4
+jsri    =sub_93F63A58 {off_93F676E4}
+mov     r7, r12
+lsli    r7, 2
+addu    r7, r8
+ld.b    r7, (r7, 2)
+andi    r7, 1
+cmpnei  r7, 0
+bf      loc_93F676AE
+loc_93f6764a:
+ld.b    r7, (r13, 1)
+movi    r3, 0x1F
+cmphs   r3, r7
+bf      loc_93F67658
+loc_93f67652:
+mov     r10, r7
+lrw     r14, =0xA0305000 {dword_93F676E8}
+br      loc_93F6767E
+loc_93f67658:
+movi    r6, 0x3F
+cmphs   r6, r7
+bf      loc_93F67666
+loc_93f6765e:
+mov     r10, r7
+subi    r10, 0x20
+lrw     r14, =0xA0306000 {dword_93F676EC}
+br      loc_93F6767E
+loc_93f67666:
+movi    r3, 0x5F
+cmphs   r3, r7
+bf      loc_93F67676
+loc_93f6766c:
+lrw     r6, =0xFFFFFFC0 {dword_93F676F0}
+mov     r10, r6
+addu    r10, r7
+lrw     r14, =0xA0307000 {dword_93F676F4}
+br      loc_93F6767E
+loc_93f67676:
+lrw     r2, =(aMulpinConfigEr+0xC) {off_93F676F8}// "g error:(chip_core_num=%d)config fun=%d"...
+lrw     r3, =(aMulpinConfigEr+0x38) {off_93F676FC}// "ual fun=%d.\n"
+lrw     r4, =0xAC {dword_93F67700}
+jsri    =nullsub_1 {off_93F67704}
+loc_93f6767e:
+mov     r7, r12
+lsli    r7, 2
+addu    r7, r8
+ld.b    r6, (r7, 2)
+lsri    r6, 1
+andi    r6, 1
+cmpnei  r6, 0
+bf      loc_93F676AE
+loc_93f6768e:
+ld      r5, (r14, 0)
+movi    r6, 1
+lsl     r6, r10
+or      r5, r6
+st      r5, (r14, 0)
+ld.b    r7, (r7, 2)
+lsri    r7, 2
+andi    r7, 1
+cmpnei  r7, 0
+bf      loc_93F676A8
+loc_93f676a2:
+mov     r7, r14
+addi    r7, 8
+br      loc_93F676AC
+loc_93f676a8:
+mov     r7, r14
+addi    r7, 0xC
+loc_93f676ac:
+st      r6, (r7, 0)
+loc_93f676ae:
+addi    r12, 1
+addi    r13, 4
+addi    r9, 4
+loc_93f676b4:
+cmphs   r12, r11
+bf      loc_93F67634
+loc_93f676b8:
+ld      r15, (r0, 0x20+var_4)
+ld      r14, (r0, 0x20+var_8)
+ld      r13, (r0, 0x20+var_C)
+ld      r12, (r0, 0x20+var_10)
+ld      r11, (r0, 0x20+var_14)
+ld      r10, (r0, 0x20+var_18)
+ld      r9, (r0, 0x20+var_1C)
+ld      r8, (r0, 0x20+var_20)
+addi    r0, 0x20
+jmp     r15
+######################################################################
+FUNC: gx_setup_pll_mini_controller | ratio= 0.723 | heur= Callee found diffing matches assembly (iteration #1)
+--- OURS @1049112 ---
+subi    r0, 0x10
+st      r15, (r0, 0x10+var_8)
+st      r14, (r0, 0x10+var_4)
+lrw     r7, =0x30A170 {dword_1002C8}
+movi    r5, 0
+st      r5, (r7, 0)
+lrw     r2, =0x30A0C8 {dword_1002CC}
+lrw     r3, =0x46CF7100 {dword_1002D0}
+bsr     gx6605s_pll_set
+lrw     r2, =0x30A0D0 {dword_1002D8}
+lrw     r3, =0x3B8B87C0 {dword_1002DC}
+bsr     gx6605s_pll_set
+lrw     r2, =0x30A0E0 {dword_1002E0}
+lrw     r3, =0x17D78400 {dword_1002E4}
+bsr     gx6605s_pll_set
+lrw     r7, =0x30A0E8 {dword_1002E8}
+loc_100238:
+ld      r6, (r7, 0)
+cmpnei  r6, 7
+bt      loc_100238
+loc_10023e:
+lrw     r2, =0x19BFCC0 {dword_1002EC}
+bsr     gx6605s_apb_clk
+movi    r2, 0xC
+bgeni   r3, 0x1D
+bsr     gx6605s_dto
+lrw     r6, =0x30A178 {dword_1002F8}
+ld      r7, (r6, 0)
+st      r7, (r0, 0x10+var_10)
+ld      r7, (r0, 0x10+var_10)
+movi    r5, 0xF
+andn    r7, r5
+st      r7, (r0, 0x10+var_10)
+ld      r7, (r0, 0x10+var_10)
+bseti   r7, 0
+bseti   r7, 1
+st      r7, (r0, 0x10+var_10)
+ld      r7, (r0, 0x10+var_10)
+st      r7, (r6, 0)
+lrw     r6, =0x30A174 {dword_1002FC}
+ld      r7, (r6, 0)
+st      r7, (r0, 0x10+var_10)
+ld      r7, (r0, 0x10+var_10)
+bmaski  r5, 0x1C
+and     r7, r5
+st      r7, (r0, 0x10+var_10)
+ld      r7, (r0, 0x10+var_10)
+lrw     r5, =0x70000000 {dword_100300}
+or      r7, r5
+st      r7, (r0, 0x10+var_10)
+ld      r7, (r0, 0x10+var_10)
+st      r7, (r6, 0)
+lrw     r14, =0x30A170 {dword_1002C8}
+ld      r7, (r14, 0)
+st      r7, (r0, 0x10+var_10)
+ld      r7, (r0, 0x10+var_10)
+bseti   r7, 0x18
+bseti   r7, 0x19
+st      r7, (r0, 0x10+var_10)
+ld      r7, (r0, 0x10+var_10)
+st      r7, (r14, 0)
+movi    r2, 0xB
+lrw     r3, =0x196B86B {dword_100304}
+bsr     gx6605s_dto
+ld      r7, (r14, 0)
+st      r7, (r0, 0x10+var_10)
+ld      r7, (r0, 0x10+var_10)
+bseti   r7, 0x14
+st      r7, (r0, 0x10+var_10)
+ld      r7, (r0, 0x10+var_10)
+st      r7, (r14, 0)
+movi    r2, 0xA
+lrw     r3, =0x1745D17 {dword_100308}
+bsr     gx6605s_dto
+ld      r7, (r14, 0)
+st      r7, (r0, 0x10+var_10)
+ld      r7, (r0, 0x10+var_10)
+bseti   r7, 0x13
+st      r7, (r0, 0x10+var_10)
+ld      r7, (r0, 0x10+var_10)
+st      r7, (r14, 0)
+lrw     r2, =0x1C20000 {dword_10030C}
+bsr     gx6605s_apb_clk
+ld      r15, (r0, 0x10+var_8)
+ld      r14, (r0, 0x10+var_4)
+addi    r0, 0x10
+jmp     r15
+--- GEN @1048988 (sub_10019C) ---
+subi    r0, 8
+st      r14, (r0, 8+var_8)
+st      r15, (r0, 8+var_4)
+lrw     r7, =0x30A170 {dword_100238}
+movi    r5, 0
+st      r5, (r7, 0)
+lrw     r2, =0x30A0C8 {dword_10023C}
+lrw     r3, =0x46CF7100 {dword_100240}
+bsr     sub_10014C
+lrw     r2, =0x30A0D0 {dword_100248}
+lrw     r3, =0x3B8B87C0 {dword_10024C}
+bsr     sub_10014C
+lrw     r2, =0x30A0E0 {dword_100250}
+lrw     r3, =0x17D78400 {dword_100254}
+bsr     sub_10014C
+lrw     r7, =0x30A0E8 {dword_100258}
+loc_1001bc:
+ld      r6, (r7, 0)
+cmpnei  r6, 7
+bt      loc_1001BC
+loc_1001c2:
+movi    r2, 1
+lrw     r3, =0x19BFCC0 {dword_10025C}
+jsri    =sub_1005E8 {off_100260}
+movi    r2, 0xC
+bgeni   r3, 0x1D
+movi    r4, 0
+bsr     sub_100110
+movi    r2, 0x52
+jsri    =sub_100640 {off_100268}
+lrw     r7, =0x30A178 {dword_10026C}
+ld      r6, (r7, 0)
+movi    r5, 0xF
+andn    r6, r5
+st      r6, (r7, 0)
+ld      r6, (r7, 0)
+bseti   r6, 0
+bseti   r6, 1
+st      r6, (r7, 0)
+lrw     r7, =0x30A174 {dword_100270}
+ld      r6, (r7, 0)
+bmaski  r5, 0x1C
+and     r6, r5
+st      r6, (r7, 0)
+ld      r6, (r7, 0)
+lrw     r5, =0x70000000 {dword_100274}
+or      r6, r5
+st      r6, (r7, 0)
+lrw     r14, =0x30A170 {dword_100238}
+ld      r7, (r14, 0)
+bseti   r7, 0x18
+st      r7, (r14, 0)
+ld      r7, (r14, 0)
+bseti   r7, 0x19
+st      r7, (r14, 0)
+movi    r2, 0xB
+lrw     r3, =0x196B86B {dword_100278}
+movi    r4, 0
+bsr     sub_100110
+ld      r7, (r14, 0)
+bseti   r7, 0x14
+st      r7, (r14, 0)
+movi    r2, 0xA
+lrw     r3, =0x1745D17 {dword_10027C}
+movi    r4, 0
+bsr     sub_100110
+ld      r7, (r14, 0)
+bseti   r7, 0x13
+st      r7, (r14, 0)
+movi    r2, 1
+lrw     r3, =0x1C20000 {dword_100280}
+bsr     sub_1005E8
+movi    r2, 0x55
+jsri    =sub_100640 {off_100268}
+ld      r15, (r0, 8+var_4)
+ld      r14, (r0, 8+var_8)
+addi    r0, 8
+jmp     r15
+######################################################################
+FUNC: gx6605s_pll_set | ratio= 0.315 | heur= Callee found diffing matches assembly (iteration #1)
+--- OURS @1048916 ---
+subi    r0, 8
+lrw     r6, =gx6605s_pll_tab {off_1001B0}
+movi    r7, 0
+loc_10015a:
+ld      r5, (r6, 0)
+cmpne   r5, r3
+bt      loc_1001A0
+loc_100160:
+lrw     r6, =gx6605s_pll_tab {off_1001B0}
+lsli    r7, 3
+addu    r6, r7
+ld      r6, (r6, 4)
+mov     r7, r6
+lsri    r7, 0x18
+bseti   r7, 0xE
+bmaski  r5, 8
+and     r5, r6
+lsli    r5, 0xF
+or      r7, r5
+xtrb2   r1, r6
+lsli    r1, 0xC
+or      r7, r1
+lsri    r6, 8
+lrw     r5, =0xFF00 {dword_1001B4}
+and     r6, r5
+or      r7, r6
+st      r7, (r2, 0)
+movi    r6, 0
+st      r6, (r0, 8+var_8)
+movi    r5, 0x63
+br      loc_100194
+loc_10018e:
+ld      r6, (r0, 8+var_8)
+addi    r6, 1
+st      r6, (r0, 8+var_8)
+loc_100194:
+ld      r6, (r0, 8+var_8)
+cmplt   r5, r6
+bf      loc_10018E
+loc_10019a:
+bclri   r7, 0xE
+st      r7, (r2, 0)
+br      loc_1001A8
+loc_1001a0:
+addi    r7, 1
+addi    r6, 8
+cmpnei  r7, 8
+bt      loc_10015A
+loc_1001a8:
+addi    r0, 8
+jmp     r15
+--- GEN @1048908 (sub_10014C) ---
+subi    r0, 8
+movi    r7, 0x64
+st      r7, (r0, 8+var_8)
+lrw     r7, =loc_100788 {off_100198}
+movi    r5, 0x40
+addu    r5, r7
+br      loc_10018C
+loc_10015a:
+ld      r6, (r7, 0)
+cmpne   r3, r6
+bt      loc_10018A
+loc_100160:
+ld.b    r6, (r7, 7)
+bseti   r6, 0xE
+ld.b    r4, (r7, 4)
+lsli    r4, 0xF
+or      r6, r4
+ld.b    r4, (r7, 5)
+lsli    r4, 0xC
+or      r6, r4
+ld.b    r4, (r7, 6)
+lsli    r4, 8
+or      r6, r4
+st      r6, (r2, 0)
+loc_100178:
+ld      r6, (r0, 8+var_8)
+mov     r4, r6
+subi    r4, 1
+st      r4, (r0, 8+var_8)
+cmpnei  r6, 0
+bt      loc_100178
+loc_100184:
+ld      r6, (r2, 0)
+bclri   r6, 0xE
+st      r6, (r2, 0)
+loc_10018a:
+addi    r7, 8
+loc_10018c:
+cmpne   r7, r5
+bt      loc_10015A
+loc_100190:
+addi    r0, 8
+jmp     r15
+######################################################################
+FUNC: gx6605s_dto | ratio= 0.727 | heur= Local affinity
+--- OURS @1049016 ---
+lrw     r6, =0xC2809 {dword_1001E0}
+addu    r2, r6
+lsli    r2, 2
+bgeni   r7, 0x1F
+st      r7, (r2, 0)
+movi    r6, 0
+st      r6, (r2, 0)
+st      r7, (r2, 0)
+mov     r7, r3
+bseti   r7, 0x1F
+st      r7, (r2, 0)
+bseti   r3, 0x1E
+bseti   r3, 0x1F
+st      r3, (r2, 0)
+st      r3, (r2, 0)
+st      r7, (r2, 0)
+jmp     r15
+--- GEN @1048848 (sub_100110) ---
+zextb   r4
+cmpnei  r4, 0
+bf      loc_10011A
+loc_100116:
+lrw     r7, =0xA030A000 {dword_100144}
+br      loc_10011C
+loc_10011a:
+lrw     r7, =0x30A000 {dword_100148}
+loc_10011c:
+lsli    r2, 2
+movi    r6, 0x24
+addu    r2, r6
+addu    r2, r7
+bgeni   r7, 0x1F
+st      r7, (r2, 0)
+movi    r6, 0
+st      r6, (r2, 0)
+st      r7, (r2, 0)
+mov     r7, r3
+bseti   r7, 0x1F
+st      r7, (r2, 0)
+bseti   r3, 0x1E
+bseti   r3, 0x1F
+st      r3, (r2, 0)
+st      r3, (r2, 0)
+st      r7, (r2, 0)
+jmp     r15
+######################################################################
+FUNC: gxflash_init | ratio= 0.71 | heur= Same compilation unit
+--- OURS @2458407608 ---
+subi    r0, 0x10
+st      r13, (r0, 0x10+var_10)
+st      r14, (r0, 0x10+var_C)
+st      r15, (r0, 0x10+var_8)
+lrw     r13, =gxflash_spi_ops {off_928852F0}
+ld      r7, (r13, 0)
+movi    r2, 0
+jsr     r7
+mov     r14, r2
+btsti   r2, 0x1F
+bt      loc_928852D4
+loc_928852ce:
+lrw     r7, =flash_ops {off_928852F4}
+st      r13, (r7, 0)
+br      loc_928852DE
+loc_928852d4:
+bmaski  r7, 0x20
+cmpne   r2, r7
+bt      loc_928852DE
+loc_928852da:
+lrw     r2, =loc_9288A218 {off_928852F8}
+jsri    =printf {off_928852FC}
+loc_928852de:
+mov     r2, r14
+ld      r15, (r0, 0x10+var_8)
+ld      r14, (r0, 0x10+var_C)
+ld      r13, (r0, 0x10+var_10)
+addi    r0, 0x10
+jmp     r15
+--- GEN @2482403712 (sub_93F67980) ---
+bt      loc_93F67988
+loc_93f67982:
+lrw     r7, =0x93F812D4 {dword_93F679B0}
+st      r13, (r7, 0)
+br      loc_93F67992
+loc_93f67988:
+bmaski  r7, 0x20
+cmpne   r2, r7
+bt      loc_93F67992
+loc_93f6798e:
+lrw     r2, =(aTsPortDNotSupp+0x1C) {off_93F679B4}// "se input 1/2/3.\n"
+jsri    =nullsub_1 {off_93F679B8}
+loc_93f67992:
+mov     r2, r14
+ld      r15, (r0, arg_4)
+ld      r14, (r0, arg_0)
+ld      r13, (r0, 0)
+addi    r0, 0x10
+jmp     r15
+######################################################################
+FUNC: gxflash_readdata | ratio= 0.706 | heur= Related compilation unit
+--- OURS @2458407680 ---
+subi    r0, 8
+st      r15, (r0, 8+var_8)
+lrw     r7, =flash_ops {off_92885320}
+ld      r7, (r7, 0)
+ld      r7, (r7, 4)
+cmpnei  r7, 0
+bf      loc_92885312
+loc_9288530e:
+jsr     r7
+br      loc_92885314
+loc_92885312:
+bmaski  r2, 0x20
+loc_92885314:
+ld      r15, (r0, 8+var_8)
+addi    r0, 8
+jmp     r15
+--- GEN @2482408680 (sub_93F68CE8) ---
+subi    r0, 8
+st      r15, (r0, 8+var_8)
+lrw     r2, =(aSpecifyPartiti+0x28) {off_93F68D14}// "to erase\n"
+jsri    =nullsub_1 {off_93F68D18}
+jsri    =sub_93F67B5C {off_93F68D1C}
+cmpnei  r2, 0
+bf      loc_93F68D02
+loc_93f68cf6:
+lrw     r2, =(aErrorFlashAddr_0+0x14) {off_93F68D20}// "or partition name.\n"
+lrw     r3, =(aSpecifyAddress+0x18) {off_93F68D24}// " to be written\n"
+lrw     r4, =(aSflaSpiCtrl+4) {off_93F68D28}// "_SPI_CTRL"
+lrw     r5, =0x589 {dword_93F68D2C}
+jsri    =nullsub_1 {off_93F68D18}
+br      loc_93F68D08
+loc_93f68d02:
+jsri    =nullsub_5 {off_93F68D30}
+lrw     r2, =aArgNotEnoughPl {off_93F68D34}// "arg not enough, please read help.\n"
+jsri    =nullsub_1 {off_93F68D18}
+loc_93f68d08:
+ld      r15, (r0, 8+var_8)
+addi    r0, 8
+jmp     r15
+######################################################################
+FUNC: gxflash_getsize | ratio= 0.877 | heur= Mnemonics small-primes-product
+--- OURS @2458407716 ---
+subi    r0, 8
+st      r15, (r0, 8+var_8)
+lrw     r7, =flash_ops {off_92885344}
+ld      r7, (r7, 0)
+ld      r2, (r7, 0x2C)
+cmpnei  r2, 0
+bf      loc_92885336
+loc_92885332:
+jsr     r2
+br      loc_92885338
+loc_92885336:
+bmaski  r2, 0x20
+loc_92885338:
+ld      r15, (r0, 8+var_8)
+addi    r0, 8
+jmp     r15
+--- GEN @2482404052 (sub_93F67AD4) ---
+subi    r0, 8
+st      r15, (r0, 8+var_8)
+lrw     r7, =0x93F812D4 {dword_93F67AF4}
+ld      r7, (r7, 0)
+ld      r2, (r7, 0x28)
+cmpnei  r2, 0
+bf      loc_93F67AE6
+loc_93f67ae2:
+jsr     r2
+br      loc_93F67AE8
+loc_93f67ae6:
+bmaski  r2, 0x20
+loc_93f67ae8:
+ld      r15, (r0, 8+var_8)
+addi    r0, 8
+jmp     r15
+######################################################################
+FUNC: spi_start_work | ratio= 0.657 | heur= Related compilation unit
+--- OURS @2458413300 ---
+lrw     r6, =0xA0302000 {dword_92886914}
+ld      r7, (r6, 0)
+bseti   r7, 0xC
+st      r7, (r6, 0)
+lrw     r6, =0xA0302004 {dword_92886918}
+loc_928868fe:
+ld      r7, (r6, 0)
+andi    r7, 1
+cmpnei  r7, 0
+bf      loc_928868FE
+loc_92886906:
+lrw     r6, =0xA0302000 {dword_92886914}
+ld      r7, (r6, 0)
+bclri   r7, 0xC
+st      r7, (r6, 0)
+jmp     r15
+--- GEN @2482414852 (sub_93F6A504) ---
+ld      r7, (r2, 0x14)
+bseti   r3, 0xC
+st      r3, (r7, 0)
+loc_93f6a50a:
+ld      r6, (r7, 4)
+andi    r6, 1
+cmpnei  r6, 0
+bf      loc_93F6A50A
+loc_93f6a512:
+bclri   r3, 0xC
+st      r3, (r7, 0)
+ld      r2, (r7, 0xC)
+jmp     r15
+######################################################################
+FUNC: partition_get | ratio= 0.67 | heur= Same nodes, edges, loops and strongly connected components
+--- OURS @2458389104 ---
+subi    r0, 0x18
+st      r11, (r0, 0x18+var_18)
+st      r12, (r0, 0x18+var_14)
+st      r13, (r0, 0x18+var_10)
+st      r14, (r0, 0x18+var_C)
+st      r15, (r0, 0x18+var_8)
+mov     r11, r2
+movi    r13, 0
+lrw     r12, =flash_entry {off_92880ABC}
+br      loc_92880AA0
+loc_92880a84:
+mov     r14, r13
+lsli    r14, 5
+addu    r14, r13
+addu    r14, r12
+addi    r14, 5
+mov     r2, r14
+mov     r3, r11
+movi    r4, 7
+jsri    =strncasecmp {off_92880AC0}
+cmpnei  r2, 0
+bt      loc_92880A9E
+loc_92880a9a:
+mov     r2, r14
+br      loc_92880AA8
+loc_92880a9e:
+addi    r13, 1
+loc_92880aa0:
+ld.b    r7, (r12, 4)
+cmplt   r13, r7
+bt      loc_92880A84
+loc_92880aa6:
+movi    r2, 0
+loc_92880aa8:
+ld      r15, (r0, 0x18+var_8)
+ld      r14, (r0, 0x18+var_C)
+ld      r13, (r0, 0x18+var_10)
+ld      r12, (r0, 0x18+var_14)
+ld      r11, (r0, 0x18+var_18)
+addi    r0, 0x18
+jmp     r15
+--- GEN @2482387388 (sub_93F639BC) ---
+zextb   r3
+br      loc_93F639C6
+loc_93f639c0:
+cmpnei  r7, 0
+bf      loc_93F639CE
+loc_93f639c4:
+addi    r2, 1
+loc_93f639c6:
+ld.b    r7, (r2, 0)
+cmpne   r7, r3
+bt      loc_93F639C0
+loc_93f639cc:
+br      locret_93F639D0
+loc_93f639ce:
+mov     r2, r7
+loc_93f639d0:
+jmp     r15
+######################################################################
+FUNC: partition_read | ratio= 0.669 | heur= Related compilation unit
+--- OURS @2458389188 ---
+subi    r0, 8
+st      r15, (r0, 8+var_8)
+cmpnei  r2, 0
+bf      loc_92880AF8
+loc_92880acc:
+mov     r7, r2
+addi    r7, 0x10
+mov     r6, r2
+addi    r6, 0x11
+ld.b    r6, (r6, 0)
+lsli    r6, 8
+ld.b    r7, (r7, 0)
+or      r6, r7
+mov     r7, r2
+addi    r7, 0x12
+ld.b    r7, (r7, 0)
+lsli    r7, 0x10
+or      r7, r6
+addi    r2, 0x13
+ld.b    r2, (r2, 0)
+lsli    r2, 0x18
+or      r2, r7
+addu    r2, r3
+mov     r3, r4
+mov     r4, r5
+jsri    =gxflash_readdata {off_92880B04}
+br      loc_92880AFA
+loc_92880af8:
+bmaski  r2, 0x20
+loc_92880afa:
+ld      r15, (r0, 8+var_8)
+addi    r0, 8
+jmp     r15
+--- GEN @2482374528 (sub_93F60780) ---
+subi    r0, 8
+st      r15, (r0, 8+var_8)
+mov     r4, r2
+bmaski  r7, 8
+cmpne   r2, r7
+bt      loc_93F60794
+loc_93f6078c:
+lrw     r2, =off_93F80060 {off_93F607A8}
+lrw     r3, =dword_93F7AE28 {off_93F607AC}
+jsri    =sub_93F638D4 {off_93F607B0}
+br      loc_93F6079A
+loc_93f60794:
+lrw     r2, =off_93F80060 {off_93F607A8}
+lrw     r3, =dword_93F7AE2C {off_93F607B4}
+jsri    =sub_93F64184 {off_93F607B8}
+loc_93f6079a:
+lrw     r2, =off_93F80060 {off_93F607A8}
+ld      r15, (r0, 8+var_8)
+addi    r0, 8
+jmp     r15
+######################################################################
+FUNC: partition_printf | ratio= 0.31 | heur= Same rare constant
+--- OURS @2458387176 ---
+subi    r0, 0x20
+st      r8, (r0, 0x20+var_20)
+st      r9, (r0, 0x20+var_1C)
+st      r10, (r0, 0x20+var_18)
+st      r11, (r0, 0x20+var_14)
+st      r12, (r0, 0x20+var_10)
+st      r13, (r0, 0x20+var_C)
+st      r14, (r0, 0x20+var_8)
+st      r15, (r0, 0x20+var_4)
+movi    r1, 0x58
+subu    r0, r1
+lrw     r14, =flash_entry {off_928804F8}
+lrw     r5, =0x193 {dword_928804FC}
+mov     r7, r5
+addu    r7, r14
+lrw     r2, =loc_92888D10 {off_92880500}
+ld.b    r3, (r7, 0)
+jsri    =printf {off_92880504}
+lrw     r2, =loc_92888D2C {off_92880508}
+ld.b    r3, (r14, 4)
+jsri    =printf {off_92880504}
+lrw     r6, =0x191 {dword_9288050C}
+addu    r14, r6
+ld.b    r14, (r14, 0)
+cmpnei  r14, 0
+bf      loc_92880320
+loc_9288031c:
+lrw     r3, =loc_92888CC4 {off_92880510}
+br      loc_92880322
+loc_92880320:
+lrw     r3, =loc_92888CCC {off_92880514}
+loc_92880322:
+lrw     r2, =loc_92888D48 {off_92880518}
+jsri    =printf {off_92880504}
+lrw     r7, =flash_entry.crc32_enable {off_9288051C}
+ld.b    r7, (r7, 0)
+cmpnei  r7, 0
+bf      loc_92880332
+loc_9288032e:
+lrw     r3, =loc_92888CC4 {off_92880510}
+br      loc_92880334
+loc_92880332:
+lrw     r3, =loc_92888CCC {off_92880514}
+loc_92880334:
+lrw     r2, =loc_92888D64 {off_92880520}
+jsri    =printf {off_92880504}
+lrw     r13, =flash_entry.crc_verify {off_92880524}
+ld.b    r6, (r13, 1)
+lsli    r6, 8
+ld.b    r7, (r13, 0)
+or      r6, r7
+ld.b    r7, (r13, 2)
+lsli    r7, 0x10
+or      r7, r6
+ld.b    r3, (r13, 3)
+lsli    r3, 0x18
+lrw     r2, =loc_92888D80 {off_92880528}
+or      r3, r7
+jsri    =printf {off_92880504}
+lrw     r2, =loc_92888D9C {off_9288052C}
+jsri    =printf {off_92880504}
+lrw     r5, =aSize {off_92880530}// "SIZE"
+st      r5, (r0, 0x78+var_78)
+lrw     r6, =aUsed {off_92880534}// "USED"
+st      r6, (r0, 0x78+var_74)
+lrw     r7, =loc_92888E34 {off_92880538}
+st      r7, (r0, 0x78+var_70)
+lrw     r2, =loc_92888DE4 {off_9288053C}
+lrw     r3, =aId {off_92880540}// "ID"
+lrw     r4, =loc_92888E0C {off_92880544}
+lrw     r5, =(aMinifs+4) {off_92880548}// "FS"
+lrw     r6, =loc_92888E14 {off_9288054C}
+lrw     r7, =loc_92888E1C {off_92880550}
+jsri    =printf {off_92880504}
+lrw     r2, =loc_92888D9C {off_9288052C}
+jsri    =printf {off_92880504}
+lrw     r5, =0xFFFFFE85 {dword_92880554}
+addu    r13, r5
+movi    r14, 0
+lrw     r12, =flash_entry {off_928804F8}
+br      loc_928804D2
+loc_9288037e:
+ld.b    r4, (r13, 0xC)
+bmaski  r6, 8
+cmpne   r4, r6
+bt      loc_9288038E
+loc_92880386:
+lrw     r2, =buf.2010 {off_92880558}
+lrw     r3, =dword_92888E3C {off_9288055C}
+jsri    =strcpy {off_92880560}
+br      loc_92880394
+loc_9288038e:
+lrw     r2, =buf.2010 {off_92880558}
+lrw     r3, =loc_92888E40 {off_92880564}
+jsri    =sprintf {off_92880568}
+loc_92880394:
+mov     r10, r14
+lsli    r10, 5
+addu    r10, r14
+addu    r10, r12
+addi    r10, 5
+ld.b    r7, (r13, 0)
+cmpnei  r7, 3
+bf      loc_928803D0
+loc_928803a4:
+movi    r5, 3
+cmphs   r5, r7
+bf      loc_928803B6
+loc_928803aa:
+cmpnei  r7, 1
+bf      loc_928803CC
+loc_928803ae:
+movi    r6, 1
+cmphs   r6, r7
+bf      loc_928803E4
+loc_928803b4:
+br      loc_928803C8
+loc_928803b6:
+movi    r6, 0x7E
+cmpne   r7, r6
+bf      loc_928803DC
+loc_928803bc:
+movi    r5, 0x7F
+cmpne   r7, r5
+bf      loc_928803D8
+loc_928803c2:
+cmpnei  r7, 4
+bt      loc_928803E0
+loc_928803c6:
+br      loc_928803D4
+loc_928803c8:
+lrw     r11, =loc_92888CD4 {off_9288056C}
+br      loc_928803E6
+loc_928803cc:
+lrw     r11, =aRomfs {off_92880570}// "ROMFS"
+br      loc_928803E6
+loc_928803d0:
+lrw     r11, =aJffs2 {off_92880574}// "JFFS2"
+br      loc_928803E6
+loc_928803d4:
+lrw     r11, =loc_92888CF0 {off_92880578}
+br      loc_928803E6
+loc_928803d8:
+lrw     r11, =aMinifs {off_9288057C}// "MINIFS"
+br      loc_928803E6
+loc_928803dc:
+lrw     r11, =aHide {off_92880580}// "HIDE"
+br      loc_928803E6
+loc_928803e0:
+lrw     r11, =aUnknown {off_92880584}// "UNKNOWN"
+br      loc_928803E6
+loc_928803e4:
+lrw     r11, =loc_92888CD8 {off_92880588}
+loc_928803e6:
+mov     r7, r14
+lsli    r7, 5
+addu    r7, r14
+addu    r7, r12
+addi    r7, 0x18
+ld.b    r5, (r7, 8)
+lsli    r5, 8
+ld.b    r6, (r7, 7)
+or      r5, r6
+ld.b    r6, (r7, 9)
+lsli    r6, 0x10
+or      r6, r5
+ld.b    r4, (r7, 0xA)
+lsli    r4, 0x18
+or      r4, r6
+cmpnei  r4, 0
+bt      loc_92880412
+loc_92880408:
+lrw     r2, =buf.2014 {off_9288058C}
+movi    r3, 0x20
+movi    r4, 8
+jsri    =memset {off_92880590}
+br      loc_92880418
+loc_92880412:
+lrw     r2, =buf.2014 {off_9288058C}
+lrw     r3, =loc_92888E48 {off_92880594}
+jsri    =sprintf {off_92880568}
+loc_92880418:
+mov     r7, r14
+lsli    r7, 5
+addu    r7, r14
+addu    r7, r12
+mov     r6, r7
+addi    r6, 0x10
+ld.b    r4, (r6, 6)
+lsli    r4, 8
+ld.b    r5, (r6, 5)
+or      r4, r5
+ld.b    r5, (r6, 7)
+lsli    r5, 0x10
+or      r5, r4
+ld.b    r9, (r6, 8)
+lsli    r9, 0x18
+or      r9, r5
+addi    r7, 8
+ld.b    r5, (r7, 6)
+lsli    r5, 8
+ld.b    r6, (r7, 5)
+or      r5, r6
+ld.b    r6, (r7, 7)
+lsli    r6, 0x10
+or      r6, r5
+ld.b    r3, (r7, 8)
+lsli    r3, 0x18
+mov     r2, r0
+addi    r2, 0x10
+or      r3, r6
+movi    r5, 0x50
+addu    r5, r0
+st      r7, (r5, 0)
+bsr     get_size_str
+mov     r8, r2
+movi    r5, 0x50
+addu    r5, r0
+ld      r7, (r5, 0)
+ld.b    r5, (r7, 0xA)
+lsli    r5, 8
+ld.b    r6, (r7, 9)
+or      r5, r6
+ld.b    r6, (r7, 0xB)
+lsli    r6, 0x10
+or      r6, r5
+ld.b    r3, (r7, 0xC)
+lsli    r3, 0x18
+movi    r2, 0x30
+addu    r2, r0
+or      r3, r6
+bsr     get_size_str
+movi    r5, 0x50
+addu    r5, r0
+ld      r7, (r5, 0)
+ld.b    r5, (r7, 6)
+lsli    r5, 8
+ld.b    r6, (r7, 5)
+or      r5, r6
+ld.b    r6, (r7, 7)
+lsli    r6, 0x10
+or      r6, r5
+ld.b    r1, (r7, 8)
+lsli    r1, 0x18
+or      r1, r6
+cmpnei  r1, 0
+bf      loc_928804B6
+loc_9288049a:
+ld.b    r5, (r7, 0xA)
+lsli    r5, 8
+ld.b    r6, (r7, 9)
+or      r5, r6
+ld.b    r6, (r7, 0xB)
+lsli    r6, 0x10
+or      r6, r5
+ld.b    r7, (r7, 0xC)
+lsli    r7, 0x18
+or      r7, r6
+movi    r6, 0x64
+mult    r7, r6
+divu    r7, r1
+br      loc_928804B8
+loc_928804b6:
+mov     r7, r1
+loc_928804b8:
+st      r8, (r0, 0x78+var_78)
+st      r2, (r0, 0x78+var_74)
+st      r7, (r0, 0x78+var_70)
+lrw     r2, =loc_92888E50 {off_9288059C}
+lrw     r3, =buf.2010 {off_92880558}
+mov     r4, r10
+mov     r5, r11
+lrw     r6, =buf.2014 {off_9288058C}
+mov     r7, r9
+jsri    =printf {off_92880504}
+addi    r14, 1
+movi    r7, 0x21
+addu    r13, r7
+loc_928804d2:
+ld.b    r5, (r12, 4)
+cmplt   r14, r5
+bt      loc_9288037E
+loc_928804d8:
+lrw     r2, =loc_92888E74 {off_928805A0}
+jsri    =printf {off_92880504}
+movi    r1, 0x58
+addu    r0, r1
+ld      r15, (r0, 0x20+var_4)
+ld      r14, (r0, 0x20+var_8)
+ld      r13, (r0, 0x20+var_C)
+ld      r12, (r0, 0x20+var_10)
+ld      r11, (r0, 0x20+var_14)
+ld      r10, (r0, 0x20+var_18)
+ld      r9, (r0, 0x20+var_1C)
+ld      r8, (r0, 0x20+var_20)
+addi    r0, 0x20
+jmp     r15
+--- GEN @2482377492 (sub_93F61314) ---
+subi    r0, 0x20
+st      r8, (r0, 0x20+var_20)
+st      r9, (r0, 0x20+var_1C)
+st      r10, (r0, 0x20+var_18)
+st      r11, (r0, 0x20+var_14)
+st      r12, (r0, 0x20+var_10)
+st      r13, (r0, 0x20+var_C)
+st      r14, (r0, 0x20+var_8)
+st      r15, (r0, 0x20+var_4)
+lrw     r1, =0xB8 {dword_93F61590}
+subu    r0, r1
+jsri    =sub_93F67B84 {off_93F61594}
+lrw     r7, =0x93F8C868 {dword_93F61598}
+lsli    r2, 2
+addu    r7, r2
+ld      r14, (r7, 0)
+lrw     r4, =0xECB {dword_93F6159C}
+mov     r7, r4
+addu    r7, r14
+lrw     r2, =aMinifs {off_93F615A0}// "minifs"
+ld.b    r3, (r7, 0)
+jsri    =nullsub_1 {off_93F615A4}
+lrw     r2, =aHide {off_93F615A8}// "hide"
+ld.b    r3, (r14, 4)
+jsri    =nullsub_1 {off_93F615A4}
+lrw     r5, =0xEC9 {dword_93F615AC}
+mov     r7, r5
+addu    r7, r14
+ld.b    r7, (r7, 0)
+cmpnei  r7, 0
+bf      loc_93F61356
+loc_93f61352:
+lrw     r3, =aJffs2 {off_93F615B0}// "jffs2"
+br      loc_93F61358
+loc_93f61356:
+lrw     r3, =aYaffs2 {off_93F615B4}// "yaffs2"
+loc_93f61358:
+lrw     r2, =(aFalse+4) {off_93F615B8}// "E"
+jsri    =nullsub_1 {off_93F615A4}
+lrw     r6, =0xECA {dword_93F615BC}
+mov     r7, r6
+addu    r7, r14
+ld.b    r7, (r7, 0)
+cmpnei  r7, 0
+bf      loc_93F6136C
+loc_93f61368:
+lrw     r3, =aJffs2 {off_93F615B0}// "jffs2"
+br      loc_93F6136E
+loc_93f6136c:
+lrw     r3, =aYaffs2 {off_93F615B4}// "yaffs2"
+loc_93f6136e:
+lrw     r2, =(aPartitionVersi+0x18) {off_93F615C0}// ""
+jsri    =nullsub_1 {off_93F615A4}
+lrw     r4, =0xECC {dword_93F615C4}
+mov     r7, r4
+addu    r7, r14
+lrw     r5, =0xECD {dword_93F615C8}
+mov     r6, r5
+addu    r6, r14
+ld.b    r6, (r6, 0)
+lsli    r6, 8
+ld.b    r7, (r7, 0)
+or      r6, r7
+lrw     r4, =0xECE {dword_93F615CC}
+mov     r7, r4
+addu    r7, r14
+ld.b    r7, (r7, 0)
+lsli    r7, 0x10
+or      r7, r6
+lrw     r5, =0xECF {dword_93F615D0}
+mov     r6, r5
+addu    r6, r14
+ld.b    r3, (r6, 0)
+lsli    r3, 0x18
+lrw     r2, =(aPartitionCount+0x18) {off_93F615D4}// ""
+or      r3, r7
+jsri    =nullsub_1 {off_93F615A4}
+lrw     r2, =(aWriteProtectS+0x18) {off_93F615D8}// ""
+jsri    =nullsub_1 {off_93F615A4}
+lrw     r6, =(a3s8s8s10s9s10s+0x10) {off_93F615DC}// "s%-9s%10s%12s%11s%10s%10s\n"
+st      r6, (r0, 0xD8+var_D8)
+lrw     r7, =(a3s8s8s10s9s10s+0x1C) {off_93F615E0}// "s%11s%10s%10s\n"
+st      r7, (r0, 0xD8+var_D4)
+lrw     r4, =(a3s8s8s10s9s10s+0x28) {off_93F615E4}// "s\n"
+st      r4, (r0, 0xD8+var_D0)
+lrw     r5, =(aName+4) {off_93F615E8}// ""
+st      r5, (r0, 0xD8+var_CC)
+lrw     r6, =aCrc32 {off_93F615EC}// "CRC32"
+st      r6, (r0, 0xD8+var_C8)
+lrw     r2, =(asc_93F7AF9C+0x24) {off_93F615F0}// "======================================="...
+lrw     r3, =(asc_93F7AF9C+0x50) {off_93F615F4}// "==============\n"
+lrw     r4, =(asc_93F7AF9C+0x54) {off_93F615F8}// "==========\n"
+lrw     r5, =(asc_93F7AF9C+0x5C) {off_93F615FC}// "==\n"
+lrw     r6, =a3s8s8s10s9s10s {off_93F61600}// "%-3s%-8s%-8s%-10s%-9s%10s%12s%11s%10s%1"...
+lrw     r7, =(a3s8s8s10s9s10s+8) {off_93F61604}// "%-8s%-10s%-9s%10s%12s%11s%10s%10s\n"
+jsri    =nullsub_1 {off_93F615A4}
+lrw     r2, =(aWriteProtectS+0x18) {off_93F615D8}// ""
+jsri    =nullsub_1 {off_93F615A4}
+movi    r12, 0x31
+addu    r12, r14
+movi    r13, 0
+movi    r10, 0x58
+addu    r10, r0
+movi    r9, 0x78
+addu    r9, r0
+br      loc_93F6156A
+loc_93f613dc:
+ld.b    r2, (r12, 0)
+jsri    =dword_93F60744 {off_93F61608}
+lrw     r7, =0x98 {dword_93F6160C}
+addu    r7, r0
+st      r2, (r7, 0)
+mov     r6, r13
+ixh     r6, r13
+mov     r7, r6
+lsli    r7, 4
+subu    r7, r6
+addu    r7, r14
+mov     r4, r7
+addi    r4, 5
+lrw     r5, =0x9C {dword_93F61610}
+addu    r5, r0
+st      r4, (r5, 0)
+mov     r6, r12
+subi    r6, 0x14
+ld.b    r2, (r6, 0)
+lrw     r5, =0xB0 {dword_93F61614}
+addu    r5, r0
+st      r7, (r5, 0)
+bsr     sub_93F61284
+lrw     r4, =0xA0 {dword_93F6161C}
+addu    r4, r0
+st      r2, (r4, 0)
+lrw     r6, =0xB0 {dword_93F61614}
+addu    r6, r0
+ld      r7, (r6, 0)
+mov     r6, r7
+addi    r6, 0x20
+ld.b    r4, (r6, 6)
+lsli    r4, 8
+ld.b    r5, (r6, 5)
+or      r4, r5
+ld.b    r5, (r6, 7)
+lsli    r5, 0x10
+or      r5, r4
+ld.b    r2, (r6, 8)
+lsli    r2, 0x18
+or      r2, r5
+jsri    =sub_93F607CC {off_93F61620}
+lrw     r5, =0xA4 {dword_93F61624}
+addu    r5, r0
+st      r2, (r5, 0)
+lrw     r4, =0xB0 {dword_93F61614}
+addu    r4, r0
+ld      r7, (r4, 0)
+mov     r6, r7
+addi    r6, 0x10
+ld.b    r4, (r6, 0xA)
+lsli    r4, 8
+ld.b    r5, (r6, 9)
+or      r4, r5
+ld.b    r5, (r6, 0xB)
+lsli    r5, 0x10
+or      r5, r4
+ld.b    r11, (r6, 0xC)
+lsli    r11, 0x18
+or      r11, r5
+mov     r8, r7
+addi    r8, 8
+ld.b    r5, (r8, 6)
+lsli    r5, 8
+ld.b    r6, (r8, 5)
+or      r5, r6
+ld.b    r6, (r8, 7)
+lsli    r6, 0x10
+or      r6, r5
+ld.b    r3, (r8, 8)
+lsli    r3, 0x18
+mov     r2, r0
+addi    r2, 0x18
+or      r3, r6
+jsri    =sub_93F60780 {off_93F61628}
+lrw     r6, =0xA8 {dword_93F6162C}
+addu    r6, r0
+st      r2, (r6, 0)
+lrw     r5, =0xB0 {dword_93F61614}
+addu    r5, r0
+ld      r7, (r5, 0)
+addi    r7, 0x18
+ld.b    r5, (r7, 0xA)
+lsli    r5, 8
+ld.b    r6, (r7, 9)
+or      r5, r6
+ld.b    r6, (r7, 0xB)
+lsli    r6, 0x10
+or      r6, r5
+ld.b    r3, (r7, 0xC)
+lsli    r3, 0x18
+movi    r2, 0x38
+addu    r2, r0
+or      r3, r6
+lrw     r4, =0xB0 {dword_93F61614}
+addu    r4, r0
+st      r7, (r4, 0)
+jsri    =sub_93F60780 {off_93F61628}
+lrw     r6, =0xAC {dword_93F61630}
+addu    r6, r0
+st      r2, (r6, 0)
+ld.b    r5, (r8, 0xA)
+lsli    r5, 8
+ld.b    r6, (r8, 9)
+or      r5, r6
+ld.b    r6, (r8, 0xB)
+lsli    r6, 0x10
+or      r6, r5
+ld.b    r3, (r8, 0xC)
+lsli    r3, 0x18
+mov     r2, r10
+or      r3, r6
+jsri    =sub_93F60780 {off_93F61628}
+mov     r6, r2
+lrw     r4, =0xB0 {dword_93F61614}
+addu    r4, r0
+ld      r7, (r4, 0)
+ld.b    r4, (r7, 0xA)
+lsli    r4, 8
+ld.b    r5, (r7, 9)
+or      r4, r5
+ld.b    r5, (r7, 0xB)
+lsli    r5, 0x10
+or      r5, r4
+ld.b    r7, (r7, 0xC)
+lsli    r7, 0x18
+or      r7, r5
+cmpnei  r7, 0
+bf      loc_93F614FC
+loc_93f614de:
+ld.b    r4, (r8, 0xA)
+lsli    r4, 8
+ld.b    r5, (r8, 9)
+or      r4, r5
+ld.b    r5, (r8, 0xB)
+lsli    r5, 0x10
+or      r5, r4
+ld.b    r8, (r8, 0xC)
+lsli    r8, 0x18
+or      r8, r5
+movi    r4, 0x64
+mult    r8, r4
+mov     r1, r7
+divu    r8, r1
+br      loc_93F614FE
+loc_93f614fc:
+mov     r8, r7
+loc_93f614fe:
+mov     r7, r13
+ixh     r7, r13
+mov     r5, r7
+lsli    r5, 4
+subu    r5, r7
+addu    r5, r14
+addi    r5, 0x10
+ld.b    r4, (r5, 6)
+lsli    r4, 8
+ld.b    r7, (r5, 5)
+or      r4, r7
+ld.b    r7, (r5, 7)
+lsli    r7, 0x10
+or      r7, r4
+ld.b    r3, (r5, 8)
+lsli    r3, 0x18
+mov     r2, r9
+or      r3, r7
+lrw     r4, =0xB0 {dword_93F61614}
+addu    r4, r0
+st      r6, (r4, 0)
+jsri    =sub_93F60780 {off_93F61628}
+lrw     r7, =0xA8 {dword_93F6162C}
+addu    r7, r0
+ld      r7, (r7, 0)
+st      r7, (r0, 0xD8+var_D8)
+lrw     r4, =0xAC {dword_93F61630}
+addu    r4, r0
+ld      r4, (r4, 0)
+st      r4, (r0, 0xD8+var_D4)
+lrw     r5, =0xB0 {dword_93F61614}
+addu    r5, r0
+ld      r6, (r5, 0)
+st      r6, (r0, 0xD8+var_D0)
+st      r8, (r0, 0xD8+var_CC)
+st      r2, (r0, 0xD8+var_C8)
+lrw     r2, =(aStart+4) {off_93F61634}// "T"
+lrw     r6, =0x98 {dword_93F6160C}
+addu    r6, r0
+ld      r3, (r6, 0)
+lrw     r7, =0x9C {dword_93F61610}
+addu    r7, r0
+ld      r4, (r7, 0)
+lrw     r6, =0xA0 {dword_93F6161C}
+addu    r6, r0
+ld      r5, (r6, 0)
+lrw     r7, =0xA4 {dword_93F61624}
+addu    r7, r0
+ld      r6, (r7, 0)
+mov     r7, r11
+jsri    =nullsub_1 {off_93F615A4}
+addi    r13, 1
+movi    r4, 0x2D
+addu    r12, r4
+loc_93f6156a:
+ld.b    r5, (r14, 4)
+cmplt   r13, r5
+bt      loc_93F613DC
+loc_93f61570:
+lrw     r2, =(aUse+4) {off_93F61638}// ""
+jsri    =nullsub_1 {off_93F615A4}
+lrw     r1, =0xB8 {dword_93F61590}
+addu    r0, r1
+ld      r15, (r0, 0x20+var_4)
+ld      r14, (r0, 0x20+var_8)
+ld      r13, (r0, 0x20+var_C)
+ld      r12, (r0, 0x20+var_10)
+ld      r11, (r0, 0x20+var_14)
+ld      r10, (r0, 0x20+var_18)
+ld      r9, (r0, 0x20+var_1C)
+ld      r8, (r0, 0x20+var_20)
+addi    r0, 0x20
+jmp     r15
+######################################################################
+FUNC: vpu_svpu_hdmi_init | ratio= 0.644 | heur= Loop count
+--- OURS @2458410648 ---
+subi    r0, 8
+st      r14, (r0, 8+var_8)
+st      r15, (r0, 8+var_4)
+lrw     r7, =vpu_init_cnt {off_92885F30}
+ld      r4, (r7, 0)
+lrw     r7, =p_vpu_init {off_92885F34}
+ld      r5, (r7, 0)
+lrw     r6, =0xA4804000 {dword_92885F38}
+movi    r7, 0
+br      loc_92885EB6
+loc_92885eac:
+ld      r3, (r5, 0)
+st      r3, (r6, 0)
+addi    r7, 1
+addi    r5, 4
+addi    r6, 4
+loc_92885eb6:
+cmphs   r7, r4
+bf      loc_92885EAC
+loc_92885eba:
+lrw     r7, =svpu_init_cnt {off_92885F3C}
+ld      r4, (r7, 0)
+lrw     r7, =p_svpu_init {off_92885F40}
+ld      r5, (r7, 0)
+lrw     r6, =0xA4904000 {dword_92885F44}
+movi    r7, 0
+br      loc_92885ED2
+loc_92885ec8:
+ld      r3, (r5, 0)
+st      r3, (r6, 0)
+addi    r7, 1
+addi    r5, 4
+addi    r6, 4
+loc_92885ed2:
+cmphs   r7, r4
+bf      loc_92885EC8
+loc_92885ed6:
+lrw     r14, =vpu_hdmi_vout_mode {off_92885F48}
+movi    r2, 0
+ld      r3, (r14, 0)
+jsri    =gx3201_config_videoout_Clock {off_92885F4C}
+movi    r2, 1
+movi    r3, 0
+jsri    =gx3201_config_videoout_Clock {off_92885F4C}
+lrw     r7, =svpu_mode {off_92885F50}
+ld      r2, (r7, 0)
+bsr     Gx3201_enable_svpu
+lrw     r7, =0xA030A000 {dword_92885F58}
+ld      r6, (r7, 0)
+bseti   r6, 7
+st      r6, (r7, 0)
+ld      r6, (r7, 0)
+bclri   r6, 7
+st      r6, (r7, 0)
+movi    r2, 0
+movi    r3, 0x2C
+jsri    =hdmi_write {off_92885F5C}
+movi    r2, 2
+jsri    =gx_rtc_delay_ms {off_92885F60}
+movi    r2, 0
+movi    r3, 0x20
+jsri    =hdmi_write {off_92885F5C}
+movi    r2, 2
+jsri    =gx_rtc_delay_ms {off_92885F60}
+movi    r2, 0
+jsri    =gx3201_hdmi_audioout_set {off_92885F64}
+ld      r2, (r14, 0)
+jsri    =gx3201_hdmi_videoout_set {off_92885F68}
+ld      r2, (r14, 0)
+jsri    =gx3201_hdmi_clock_set {off_92885F6C}
+lrw     r7, =0xA4900084 {dword_92885F70}
+movi    r6, 0x1F
+st      r6, (r7, 0)
+lrw     r7, =0xA4900080 {dword_92885F74}
+bmaski  r6, 0x20
+st      r6, (r7, 0)
+ld      r15, (r0, 8+var_4)
+ld      r14, (r0, 8+var_8)
+addi    r0, 8
+jmp     r15
+--- GEN @2482387544 (sub_93F63A58) ---
+and     r5, r4
+addu    r5, r2
+mov     r15, r5
+mov     r4, r7
+movi    r14, 3
+br      loc_93F63A6A
+loc_93f63a64:
+st      r6, (r15, 0)
+addi    r15, 4
+subi    r4, 4
+loc_93f63a6a:
+cmphs   r14, r4
+bf      loc_93F63A64
+loc_93f63a6e:
+mov     r4, r7
+andi    r4, 3
+andi    r7, 0xC
+addu    r7, r5
+br      loc_93F63A7E
+loc_93f63a78:
+st.b    r3, (r7, 0)
+addi    r7, 1
+subi    r4, 1
+loc_93f63a7e:
+cmpnei  r4, 0
+bt      loc_93F63A78
+loc_93f63a82:
+ld      r15, (r0, arg_0)
+ld      r14, (r0, 0)
+addi    r0, 8
+jmp     r15
+######################################################################
+FUNC: bootmenu | ratio= 0.724 | heur= Loop count
+--- OURS @2458391516 ---
+subi    r0, 0x10
+st      r12, (r0, 0x10+var_10)
+st      r13, (r0, 0x10+var_C)
+st      r14, (r0, 0x10+var_8)
+st      r15, (r0, 0x10+var_4)
+lrw     r1, =0x808 {dword_9288147C}
+subu    r0, r1
+jsri    =command_init {off_92881480}
+lrw     r2, =loc_92889144 {off_92881484}
+jsri    =strlen {off_92881488}
+mov     r4, r2
+lrw     r2, =0xA0100200 {dword_9288148C}
+lrw     r3, =loc_92889144 {off_92881484}
+jsri    =strncmp {off_92881490}
+cmpnei  r2, 0
+bt      loc_92881412
+loc_928813fc:
+lrw     r2, =loc_92889150 {off_92881494}
+lrw     r3, =0xA0100200 {dword_9288148C}
+jsri    =printf {off_92881498}
+lrw     r2, =loc_92889144 {off_92881484}
+jsri    =strlen {off_92881488}
+movi    r6, 0x30
+lrw     r7, =show_prompt {off_9288149C}// "1"
+st.b    r6, (r7, 0)
+lrw     r7, =0xA0100201 {dword_928814A0}
+addu    r2, r7
+bsr     exec_string
+loc_92881412:
+mov     r14, r0
+addi    r14, 4
+mov     r2, r14
+movi    r3, 0
+bgeni   r4, 0xB
+jsri    =memset {off_928814A8}
+mov     r2, r14
+jsri    =create_cmdline {off_928814AC}
+lrw     r7, =g_bootconfig.delay {off_928814B0}
+ld      r14, (r7, 0)
+bmaski  r7, 0x20
+cmpne   r14, r7
+bf      loc_9288146E
+loc_9288142c:
+cmpnei  r14, 0
+bf      loc_9288146A
+loc_92881430:
+lrw     r2, =loc_92889160 {off_928814B4}
+mov     r3, r14
+jsri    =printf {off_92881498}
+movi    r13, 0
+br      loc_9288145E
+loc_9288143a:
+lrw     r2, =loc_92889184 {off_928814B8}
+mov     r3, r14
+jsri    =printf {off_92881498}
+movi    r12, 0x64
+loc_92881442:
+mov     r2, r0
+jsri    =uart_try_getc {off_928814BC}
+cmpnei  r2, 0
+bt      loc_92881452
+loc_9288144a:
+mov     r2, r0
+jsri    =uart_try_getc {off_928814BC}
+movi    r13, 1
+br      loc_92881462
+loc_92881452:
+lrw     r2, =0x2710 {dword_928814C0}
+jsri    =udelay {off_928814C4}
+subi    r12, 1
+cmpnei  r12, 0
+bt      loc_92881442
+loc_9288145c:
+subi    r14, 1
+loc_9288145e:
+cmplti  r14, 1
+bf      loc_9288143A
+loc_92881462:
+lrw     r2, =dword_9288918C {off_928814C8}
+jsri    =puts {off_928814CC}
+cmpnei  r13, 0
+bt      loc_9288146E
+loc_9288146a:
+lrw     r2, =g_bootconfig.autocmd {off_928814D0}
+loc_9288146c:
+bsr     exec_string
+loc_9288146e:
+lrw     r2, =loc_92889190 {off_928814D4}
+jsri    =readline {off_928814D8}
+cmpnei  r2, 0
+bf      loc_9288146E
+loc_92881476:
+br      loc_9288146C
+--- GEN @2482414060 (sub_93F6A1EC) ---
+subi    r0, 0x10
+st      r12, (r0, 0x10+var_10)
+st      r13, (r0, 0x10+var_C)
+st      r14, (r0, 0x10+var_8)
+st      r15, (r0, 0x10+var_4)
+subi    r0, 8
+lrw     r2, =(aHelp+4) {off_93F6A278}// ""
+jsri    =sub_93F63998 {off_93F6A27C}
+mov     r4, r2
+lrw     r2, =0xA0100200 {dword_93F6A280}
+lrw     r3, =(aHelp+4) {off_93F6A278}// ""
+jsri    =sub_93F6394C {off_93F6A284}
+cmpnei  r2, 0
+bt      loc_93F6A218
+loc_93f6a208:
+lrw     r2, =aTryingToLoadHe+4 {sub_93F6A288}// "ng to load help...\n" ...
+lrw     r3, =0xA0100200 {dword_93F6A280}
+jsri    =nullsub_1 {loc_93F6A28C}
+lrw     r2, =(aHelp+4) {off_93F6A278}// ""
+jsri    =sub_93F63998 {off_93F6A27C}
+lrw     r7, =0xA0100201 {loc_93F6A290}
+addu    r2, r7
+bsr     sub_93F6A0D4
+loc_93f6a218:
+lrw     r7, =dword_93F780E4 {loc_93F6A298}
+ld      r14, (r7, 0)
+bmaski  r7, 0x20
+cmpne   r14, r7
+bf      loc_93F6A268
+loc_93f6a222:
+cmpnei  r14, 0
+bf      loc_93F6A264
+loc_93f6a226:
+lrw     r2, =aTryingToLoadHe+0x14 {loc_93F6A29C}// "..\n" ...
+mov     r3, r14
+jsri    =nullsub_1 {loc_93F6A28C}
+movi    r12, 0
+br      loc_93F6A258
+loc_93f6a230:
+lrw     r2, =aExternCmd+4 {loc_93F6A2A0}// "rn_cmd" ...
+mov     r3, r14
+jsri    =nullsub_1 {loc_93F6A28C}
+movi    r13, 0x64
+loc_93f6a238:
+mov     r2, r0
+movi    r3, 0
+jsri    =sub_93F667E4 {loc_93F6A2A4}
+mov     r3, r2
+cmpnei  r2, 0
+bt      loc_93F6A24C
+loc_93f6a244:
+mov     r2, r0
+jsri    =sub_93F667E4 {loc_93F6A2A4}
+movi    r12, 1
+br      loc_93F6A25C
+loc_93f6a24c:
+lrw     r2, =0x2710 {loc_93F6A2A8}
+jsri    =sub_93F66E20 {loc_93F6A2AC}
+subi    r13, 1
+cmpnei  r13, 0
+bt      loc_93F6A238
+loc_93f6a256:
+subi    r14, 1
+loc_93f6a258:
+cmplti  r14, 1
+bf      loc_93F6A230
+loc_93f6a25c:
+lrw     r2, =asc_93F7B258+0x18 {loc_93F6A2B0}// "---------------------------------------"...
+jsri    =loc_93F6358C {loc_93F6A2B4}
+cmpnei  r12, 0
+bt      loc_93F6A268
+loc_93f6a264:
+lrw     r2, =dword_93F780A0 {loc_93F6A2B8}
+loc_93f6a266:
+bsr     sub_93F6A0D4
+loc_93f6a268:
+lrw     r2, =aAutoCmdS {loc_93F6A2BC}// "auto_cmd= %s\n" ...
+jsri    =sub_93F636D4 {loc_93F6A2C0}
+cmpnei  r2, 0
+bf      loc_93F6A268
+loc_93f6a270:
+br      loc_93F6A266
+######################################################################
+FUNC: command_boot | ratio= 0.523 | heur= Same compilation unit
+--- OURS @2458408040 ---
+subi    r0, 0x10
+st      r13, (r0, 0x10+var_10)
+st      r14, (r0, 0x10+var_C)
+st      r15, (r0, 0x10+var_8)
+mov     r14, r3
+cmplti  r2, 2
+bt      loc_9288547A
+loc_92885476:
+ld      r13, (r3, 4)
+br      loc_9288547C
+loc_9288547a:
+lrw     r13, =aKernel {off_928854A4}// "KERNEL"
+loc_9288547c:
+mov     r2, r13
+jsri    =partition_get {off_928854A8}
+cmpnei  r2, 0
+bt      loc_9288548C
+loc_92885484:
+lrw     r2, =loc_9288A3BC {off_928854AC}
+mov     r3, r13
+jsri    =printf {off_928854B0}
+br      loc_9288548E
+loc_9288548c:
+jsri    =doboot_kernel {off_928854B4}
+loc_9288548e:
+lrw     r2, =loc_9288A3D4 {off_928854B8}
+ld      r3, (r14, 4)
+jsri    =printf {off_928854B0}
+ld      r15, (r0, 0x10+var_8)
+ld      r14, (r0, 0x10+var_C)
+ld      r13, (r0, 0x10+var_10)
+addi    r0, 0x10
+jmp     r15
+--- GEN @2482433520 (sub_93F6EDF0) ---
+bseti   r4, 0x1B
+st      r3, (r6, 0x3C)
+bf      loc_93F6F466
+loc_93f6edf6:
+st      r3, (r6, 0x3C)
+loc_93f6edf8:
+bf      off_93F6EF28+2
+loc_93f6edfa:
+st      r3, (r6, 0x3C)
+subi    r0, 0x10
+st      r13, (r0, 0x10+var_10)
+st      r14, (r0, 0x10+var_C)
+st      r15, (r0, 0x10+var_8)
+mov     r13, r2
+movi    r14, 3
+loc_93f6ee08:
+mov     r2, r13
+mov     r3, r14
+bsr     sub_93F6ECA0
+cmpnei  r2, 0
+bf      loc_93F6EE16
+loc_93f6ee12:
+addi    r14, 1
+br      loc_93F6EE08
+loc_93f6ee16:
+mov     r2, r14
+ld      r15, (r0, 0x10+var_8)
+ld      r14, (r0, 0x10+var_C)
+ld      r13, (r0, 0x10+var_10)
+addi    r0, 0x10
+jmp     r15
+loc_93f6f466:
+ld      r12, (r0, 0)
+ld      r8, (r0, 0x10)
+addi    r0, 0x18
+jmp     r15
+######################################################################
+FUNC: run_kernel | ratio= 0.564 | heur= Related compilation unit
+--- OURS @2458390200 ---
+subi    r0, 8
+st      r14, (r0, 8+var_8)
+st      r15, (r0, 8+var_4)
+bgeni   r1, 0xB
+subu    r0, r1
+mov     r14, r2
+mov     r2, r0
+movi    r3, 0
+bgeni   r4, 0xB
+jsri    =memset {off_92880EE8}
+mov     r2, r0
+bsr     create_cmdline
+jsri    =dcache_flush {off_92880EF0}
+lrw     r2, =0xA2A25441 {dword_92880EF4}
+mov     r3, r0
+jsr     r14
+bgeni   r1, 0xB
+addu    r0, r1
+ld      r15, (r0, 8+var_4)
+ld      r14, (r0, 8+var_8)
+addi    r0, 8
+jmp     r15
+--- GEN @2482382552 (sub_93F626D8) ---
+subi    r0, 8
+st      r14, (r0, 8+var_8)
+st      r15, (r0, 8+var_4)
+mov     r14, r2
+bsr     sub_93F6230C
+jsri    =dword_93F60724 {off_93F626FC}
+jsri    =dword_93F6071C {off_93F62700}
+lrw     r2, =0xA2A25441 {dword_93F62704}
+lrw     r3, =(aSpiNorWritePro+0xC) {off_93F62708}// "e_protect_lock"
+jsr     r14
+ld      r15, (r0, 8+var_4)
+ld      r14, (r0, 8+var_8)
+addi    r0, 8
+jmp     r15
+######################################################################
+FUNC: decompress | ratio= 0.697 | heur= Same KOKA hash and MD-Index
+--- OURS @2458396160 ---
+subi    r0, 0x18
+st      r11, (r0, 0x18+var_18)
+st      r12, (r0, 0x18+var_14)
+st      r13, (r0, 0x18+var_10)
+st      r14, (r0, 0x18+var_C)
+st      r15, (r0, 0x18+var_8)
+subi    r0, 0x10
+mov     r11, r2
+mov     r12, r3
+mov     r13, r4
+mov     r14, r5
+mov     r4, r0
+addi    r4, 8
+bsr     decompress_method
+mov     r1, r2
+cmpnei  r2, 0
+bf      loc_92882638
+loc_92882622:
+movi    r7, 0
+st      r7, (r0, 0x28+var_28)
+st      r7, (r0, 0x28+var_24)
+mov     r2, r11
+mov     r3, r12
+mov     r4, r7
+mov     r5, r7
+mov     r6, r13
+mov     r7, r14
+jsr     r1
+br      loc_9288263A
+loc_92882638:
+bmaski  r2, 0x20
+loc_9288263a:
+addi    r0, 0x10
+ld      r15, (r0, 0x18+var_8)
+ld      r14, (r0, 0x18+var_C)
+ld      r13, (r0, 0x18+var_10)
+ld      r12, (r0, 0x18+var_14)
+ld      r11, (r0, 0x18+var_18)
+addi    r0, 0x18
+jmp     r15
+--- GEN @2482389604 (sub_93F64264) ---
+bsr     sub_93F641EC
+mov     r14, r2
+cmpnei  r2, 0
+bf      loc_93F64282
+loc_93f6426c:
+movi    r7, 0
+st      r7, (r0, 0)
+st      r7, (r0, arg_0)
+mov     r2, r11
+mov     r3, r12
+mov     r4, r7
+mov     r5, r7
+mov     r6, r13
+mov     r7, r10
+jsr     r14
+br      loc_93F64284
+loc_93f64282:
+bmaski  r2, 0x20
+loc_93f64284:
+addi    r0, 0x10
+ld      r15, (r0, -0x10+arg_20)
+ld      r14, (r0, -0x10+arg_1C)
+ld      r13, (r0, -0x10+arg_18)
+ld      r12, (r0, -0x10+arg_14)
+ld      r11, (r0, -0x10+arg_10)
+ld      r10, (r0, -0x10+arg_C)
+addi    r0, 0x18
+jmp     r15
+######################################################################
+FUNC: decompress_method | ratio= 0.537 | heur= Same compilation unit
+--- OURS @2458396080 ---
+subi    r0, 0x10
+st      r12, (r0, 0x10+var_10)
+st      r13, (r0, 0x10+var_C)
+st      r14, (r0, 0x10+var_8)
+st      r15, (r0, 0x10+var_4)
+mov     r12, r2
+mov     r13, r4
+cmplti  r3, 2
+bt      loc_928825E6
+loc_928825c2:
+lrw     r14, =compressed_formats {off_928825F8}
+br      loc_928825D4
+loc_928825c6:
+mov     r2, r12
+mov     r3, r14
+movi    r4, 2
+bsr     memcmp
+cmpnei  r2, 0
+bf      loc_928825DA
+loc_928825d2:
+addi    r14, 0xC
+loc_928825d4:
+ld      r7, (r14, 4)
+cmpnei  r7, 0
+bt      loc_928825C6
+loc_928825da:
+cmpnei  r13, 0
+bf      loc_928825E2
+loc_928825de:
+ld      r7, (r14, 4)
+st      r7, (r13, 0)
+loc_928825e2:
+ld      r2, (r14, 8)
+br      loc_928825E8
+loc_928825e6:
+movi    r2, 0
+loc_928825e8:
+ld      r15, (r0, 0x10+var_4)
+ld      r14, (r0, 0x10+var_8)
+ld      r13, (r0, 0x10+var_C)
+ld      r12, (r0, 0x10+var_10)
+addi    r0, 0x10
+jmp     r15
+--- GEN @2482407768 (sub_93F68958) ---
+subi    r0, 0x10
+st      r12, (r0, 0x10+var_10)
+st      r13, (r0, 0x10+var_C)
+st      r14, (r0, 0x10+var_8)
+st      r15, (r0, 0x10+var_4)
+mov     r14, r3
+cmplti  r2, 4
+bf      loc_93F6896E
+loc_93f68968:
+lrw     r2, =aPartitionAddrI {off_93F689A4}// "partition addr is not aligned. File: %s"...
+jsri    =nullsub_1 {off_93F689A8}
+br      loc_93F68992
+loc_93f6896e:
+ld      r2, (r3, 8)
+jsri    =sub_93F63338 {off_93F689AC}
+mov     r12, r2
+ld      r2, (r14, 0xC)
+jsri    =sub_93F63338 {off_93F689AC}
+mov     r13, r2
+jsri    =sub_93F63224 {off_93F689B0}
+mov     r14, r2
+mov     r3, r13
+bsr     sub_93F6887C
+cmpnei  r2, 0
+bt      loc_93F68992
+loc_93f68986:
+mov     r2, r12
+mov     r3, r14
+mov     r4, r13
+jsri    =sub_93F67CF0 {off_93F689B8}
+mov     r2, r14
+jsri    =sub_93F63250 {off_93F689BC}
+loc_93f68992:
+ld      r15, (r0, 0x10+var_4)
+ld      r14, (r0, 0x10+var_8)
+ld      r13, (r0, 0x10+var_C)
+ld      r12, (r0, 0x10+var_10)
+addi    r0, 0x10
+jmp     r15
+######################################################################
+FUNC: crc32 | ratio= 0.633 | heur= Same compilation unit
+--- OURS @2458391772 ---
+subi    r0, 0x10
+st      r13, (r0, 0x10+var_10)
+st      r14, (r0, 0x10+var_C)
+st      r15, (r0, 0x10+var_8)
+lrw     r7, =crc_table_empty {off_9288160C}
+ld      r7, (r7, 0)
+cmpnei  r7, 0
+bf      loc_92881532
+loc_928814ec:
+lrw     r7, =p.974 {off_92881610}
+mov     r5, r7
+addi    r5, 0xE
+movi    r15, 0
+movi    r6, 1
+br      loc_92881504
+loc_928814f8:
+ld.b    r14, (r7, 0)
+rsubi   r14, 0x1F
+mov     r13, r6
+lsl     r13, r14
+or      r15, r13
+addi    r7, 1
+loc_92881504:
+cmpne   r7, r5
+bt      loc_928814F8
+loc_92881508:
+lrw     r14, =crc_table {off_92881614}
+movi    r5, 0
+bgeni   r1, 8
+loc_9288150e:
+mov     r7, r5
+movi    r6, 8
+loc_92881512:
+mov     r13, r7
+andi    r13, 1
+cmpnei  r13, 0
+lsri    r7, 1
+bf      loc_9288151E
+loc_9288151c:
+xor     r7, r15
+loc_9288151e:
+subi    r6, 1
+cmpnei  r6, 0
+bt      loc_92881512
+loc_92881524:
+st      r7, (r14, 0)
+addi    r5, 1
+addi    r14, 4
+cmpne   r5, r1
+bt      loc_9288150E
+loc_9288152e:
+lrw     r7, =crc_table_empty {off_9288160C}
+st      r6, (r7, 0)
+loc_92881532:
+not     r2
+mov     r1, r4
+mov     r7, r3
+movi    r15, 7
+lrw     r6, =crc_table {off_92881614}
+br      loc_928815C8
+loc_9288153e:
+ld.b    r5, (r7, 0)
+xor     r5, r2
+bmaski  r14, 8
+and     r5, r14
+lsli    r5, 2
+addu    r5, r6
+ld      r14, (r5, 0)
+lsri    r2, 8
+xor     r14, r2
+ld.b    r5, (r7, 1)
+xor     r5, r14
+bmaski  r2, 8
+and     r5, r2
+lsli    r5, 2
+addu    r5, r6
+ld      r2, (r5, 0)
+lsri    r14, 8
+xor     r2, r14
+ld.b    r5, (r7, 2)
+xor     r5, r2
+bmaski  r13, 8
+and     r5, r13
+lsli    r5, 2
+addu    r5, r6
+ld      r14, (r5, 0)
+lsri    r2, 8
+xor     r14, r2
+ld.b    r5, (r7, 3)
+xor     r5, r14
+and     r5, r13
+lsli    r5, 2
+addu    r5, r6
+ld      r2, (r5, 0)
+lsri    r14, 8
+xor     r2, r14
+ld.b    r5, (r7, 4)
+xor     r5, r2
+and     r5, r13
+lsli    r5, 2
+addu    r5, r6
+ld      r14, (r5, 0)
+lsri    r2, 8
+xor     r14, r2
+ld.b    r5, (r7, 5)
+xor     r5, r14
+and     r5, r13
+lsli    r5, 2
+addu    r5, r6
+ld      r2, (r5, 0)
+lsri    r14, 8
+xor     r2, r14
+ld.b    r5, (r7, 6)
+xor     r5, r2
+and     r5, r13
+lsli    r5, 2
+addu    r5, r6
+ld      r14, (r5, 0)
+lsri    r2, 8
+xor     r14, r2
+ld.b    r5, (r7, 7)
+xor     r5, r14
+and     r5, r13
+lsli    r5, 2
+addu    r5, r6
+ld      r2, (r5, 0)
+lsri    r14, 8
+xor     r2, r14
+addi    r7, 8
+subi    r1, 8
+loc_928815c8:
+cmphs   r15, r1
+bf      loc_9288153E
+loc_928815cc:
+lrw     r14, =0xFFFFFFF8 {dword_92881618}
+mov     r5, r14
+and     r5, r4
+addu    r5, r3
+andi    r4, 7
+cmpnei  r4, 0
+bf      loc_928815FA
+loc_928815da:
+movi    r6, 0
+lrw     r3, =crc_table {off_92881614}
+loc_928815de:
+mov     r7, r5
+addu    r7, r6
+ld.b    r7, (r7, 0)
+xor     r7, r2
+bmaski  r15, 8
+and     r7, r15
+lsli    r7, 2
+addu    r7, r3
+ld      r7, (r7, 0)
+lsri    r2, 8
+xor     r2, r7
+addi    r6, 1
+cmpne   r4, r6
+bt      loc_928815DE
+loc_928815fa:
+not     r2
+ld      r15, (r0, 0x10+var_8)
+ld      r14, (r0, 0x10+var_C)
+ld      r13, (r0, 0x10+var_10)
+addi    r0, 0x10
+jmp     r15
+--- GEN @2482383532 (sub_93F62AAC) ---
+subi    r0, 0x10
+st      r12, (r0, 0x10+var_10)
+st      r13, (r0, 0x10+var_C)
+st      r14, (r0, 0x10+var_8)
+st      r15, (r0, 0x10+var_4)
+lrw     r7, =dword_93F780E8 {off_93F62BE8}
+ld      r7, (r7, 0)
+cmpnei  r7, 0
+bf      loc_93F62B04
+loc_93f62abe:
+lrw     r7, =aDDDD {off_93F62BEC}// "%d.%d.%d.%d"
+mov     r5, r7
+addi    r5, 0xE
+movi    r15, 0
+movi    r6, 1
+br      loc_93F62AD6
+loc_93f62aca:
+ld.b    r14, (r7, 0)
+rsubi   r14, 0x1F
+mov     r13, r6
+lsl     r13, r14
+or      r15, r13
+addi    r7, 1
+loc_93f62ad6:
+cmpne   r7, r5
+bt      loc_93F62ACA
+loc_93f62ada:
+lrw     r14, =0x93F80A88 {dword_93F62BF0}
+movi    r5, 0
+bgeni   r13, 8
+loc_93f62ae0:
+mov     r7, r5
+movi    r6, 8
+loc_93f62ae4:
+mov     r12, r7
+andi    r12, 1
+cmpnei  r12, 0
+lsri    r7, 1
+bf      loc_93F62AF0
+loc_93f62aee:
+xor     r7, r15
+loc_93f62af0:
+subi    r6, 1
+cmpnei  r6, 0
+bt      loc_93F62AE4
+loc_93f62af6:
+st      r7, (r14, 0)
+addi    r5, 1
+addi    r14, 4
+cmpne   r5, r13
+bt      loc_93F62AE0
+loc_93f62b00:
+lrw     r7, =dword_93F780E8 {off_93F62BE8}
+st      r6, (r7, 0)
+loc_93f62b04:
+not     r2
+mov     r15, r4
+mov     r7, r3
+movi    r14, 7
+lrw     r6, =0x93F80A88 {dword_93F62BF0}
+br      loc_93F62BA4
+loc_93f62b10:
+ld.b    r5, (r7, 0)
+xor     r5, r2
+bmaski  r13, 8
+and     r5, r13
+lsli    r5, 2
+addu    r5, r6
+ld      r13, (r5, 0)
+lsri    r2, 8
+xor     r13, r2
+ld.b    r5, (r7, 1)
+xor     r5, r13
+bmaski  r2, 8
+and     r5, r2
+lsli    r5, 2
+addu    r5, r6
+ld      r2, (r5, 0)
+lsri    r13, 8
+xor     r2, r13
+ld.b    r5, (r7, 2)
+xor     r5, r2
+bmaski  r13, 8
+and     r5, r13
+lsli    r5, 2
+addu    r5, r6
+ld      r13, (r5, 0)
+lsri    r2, 8
+xor     r13, r2
+ld.b    r5, (r7, 3)
+xor     r5, r13
+bmaski  r2, 8
+and     r5, r2
+lsli    r5, 2
+addu    r5, r6
+ld      r2, (r5, 0)
+lsri    r13, 8
+xor     r2, r13
+ld.b    r5, (r7, 4)
+xor     r5, r2
+bmaski  r13, 8
+and     r5, r13
+lsli    r5, 2
+addu    r5, r6
+ld      r13, (r5, 0)
+lsri    r2, 8
+xor     r13, r2
+ld.b    r5, (r7, 5)
+xor     r5, r13
+bmaski  r2, 8
+and     r5, r2
+lsli    r5, 2
+addu    r5, r6
+ld      r2, (r5, 0)
+lsri    r13, 8
+xor     r2, r13
+ld.b    r5, (r7, 6)
+xor     r5, r2
+bmaski  r13, 8
+and     r5, r13
+lsli    r5, 2
+addu    r5, r6
+ld      r13, (r5, 0)
+lsri    r2, 8
+xor     r13, r2
+ld.b    r5, (r7, 7)
+xor     r5, r13
+bmaski  r2, 8
+and     r5, r2
+lsli    r5, 2
+addu    r5, r6
+ld      r2, (r5, 0)
+lsri    r13, 8
+xor     r2, r13
+addi    r7, 8
+subi    r15, 8
+loc_93f62ba4:
+cmphs   r14, r15
+bf      loc_93F62B10
+loc_93f62ba8:
+lrw     r7, =0xFFFFFFF8 {dword_93F62BF4}
+mov     r5, r7
+and     r5, r4
+addu    r5, r3
+andi    r4, 7
+cmpnei  r4, 0
+bf      loc_93F62BD6
+loc_93f62bb6:
+movi    r6, 0
+lrw     r3, =0x93F80A88 {dword_93F62BF0}
+######################################################################
+FUNC: heap_init | ratio= 0.63 | heur= Same compilation unit
+--- OURS @2458394864 ---
+subi    r0, 8
+st      r14, (r0, 8+var_8)
+st      r15, (r0, 8+var_4)
+mov     r14, r3
+lrw     r7, =heap_inited {off_92882124}
+ld      r7, (r7, 0)
+cmpnei  r7, 0
+bt      loc_92882116
+loc_92882100:
+jsri    =qm_malloc_init {off_92882128}
+lrw     r7, =mem_block {off_9288212C}
+st      r2, (r7, 0)
+cmpnei  r2, 0
+bt      loc_92882110
+loc_9288210a:
+lrw     r2, =dword_92889218 {off_92882130}
+mov     r3, r14
+bsr     printf
+loc_92882110:
+lrw     r7, =heap_inited {off_92882124}
+movi    r6, 1
+st      r6, (r7, 0)
+loc_92882116:
+ld      r15, (r0, 8+var_4)
+ld      r14, (r0, 8+var_8)
+addi    r0, 8
+jmp     r15
+--- GEN @2482395284 (sub_93F65894) ---
+subi    r0, 0x10
+st      r13, (r0, 0x10+var_10)
+st      r14, (r0, 0x10+var_C)
+st      r15, (r0, 0x10+var_8)
+mov     r14, r2
+mov     r13, r3
+ld      r6, (r2, 0x18)
+bmaski  r7, 0x18
+cmphs   r7, r6
+bf      loc_93F658C8
+loc_93f658a8:
+ld      r6, (r2, 4)
+ld      r7, (r2, 0xC)
+cmphs   r6, r7
+bf      loc_93F658B2
+loc_93f658b0:
+bsr     sub_93F65858
+loc_93f658b2:
+ld      r7, (r14, 0x18)
+lsli    r7, 8
+st      r7, (r14, 0x18)
+ld      r6, (r14, 4)
+ld      r7, (r14, 0x14)
+lsli    r7, 8
+ld.b    r5, (r6, 0)
+or      r7, r5
+st      r7, (r14, 0x14)
+addi    r6, 1
+st      r6, (r14, 4)
+loc_93f658c8:
+ld      r7, (r14, 0x18)
+lsri    r7, 0xB
+ld.h    r13, (r13, 0)
+mult    r7, r13
+st      r7, (r14, 0x1C)
+ld      r6, (r14, 0x14)
+cmphs   r6, r7
+mvcv    r2
+ld      r15, (r0, 0x10+var_8)
+ld      r14, (r0, 0x10+var_C)
+ld      r13, (r0, 0x10+var_10)
+addi    r0, 0x10
+jmp     r15

@@ -1,0 +1,1442 @@
+{
+"matched": [
+{
+"gen_ea": 2482374496,
+"gen": "sub_93F60760",
+"ours": "dcache_flush",
+"heur": "Equal assembly",
+"ratio": 1.0
+},
+{
+"gen_ea": 2482374504,
+"gen": "sub_93F60768",
+"ours": "char2int",
+"heur": "Equal assembly",
+"ratio": 1.0
+},
+{
+"gen_ea": 2482384528,
+"gen": "sub_93F62E90",
+"ours": "qm_detach_free",
+"heur": "Equal assembly",
+"ratio": 1.0
+},
+{
+"gen_ea": 2482400144,
+"gen": "sub_93F66B90",
+"ours": "bcd_to_decimal",
+"heur": "Equal assembly",
+"ratio": 1.0
+},
+{
+"gen_ea": 1050056,
+"gen": "sub_1005C8",
+"ours": "serial_get_char",
+"heur": "Same cleaned assembly",
+"ratio": 1.0
+},
+{
+"gen_ea": 2482385424,
+"gen": "sub_93F63210",
+"ours": "tolower",
+"heur": "Same cleaned assembly",
+"ratio": 1.0
+},
+{
+"gen_ea": 1049264,
+"gen": "sub_1002B0",
+"ours": "GetRegisterField",
+"heur": "Same cleaned assembly",
+"ratio": 1.0
+},
+{
+"gen_ea": 1050012,
+"gen": "sub_10059C",
+"ours": "serial_put",
+"heur": "Same cleaned assembly",
+"ratio": 1.0
+},
+{
+"gen_ea": 2482387776,
+"gen": "sub_93F63B40",
+"ours": "memcmp",
+"heur": "Same cleaned assembly",
+"ratio": 1.0
+},
+{
+"gen_ea": 2482387296,
+"gen": "sub_93F63960",
+"ours": "strcmp",
+"heur": "Same cleaned assembly",
+"ratio": 1.0
+},
+{
+"gen_ea": 2482410116,
+"gen": "sub_93F69284",
+"ours": "platform_show_logo",
+"heur": "Bytes hash",
+"ratio": 1.0
+},
+{
+"gen_ea": 2482416284,
+"gen": "sub_93F6AA9C",
+"ours": "update_progress",
+"heur": "Bytes hash",
+"ratio": 1.0
+},
+{
+"gen_ea": 1049440,
+"gen": "sub_100360",
+"ours": "Databahn_GetIntStatus",
+"heur": "Bytes hash",
+"ratio": 1.0
+},
+{
+"gen_ea": 1049468,
+"gen": "sub_10037C",
+"ours": "Databahn_isReady",
+"heur": "Bytes hash",
+"ratio": 1.0
+},
+{
+"gen_ea": 2482409796,
+"gen": "sub_93F69144",
+"ours": "command_partition",
+"heur": "Bytes hash",
+"ratio": 1.0
+},
+{
+"gen_ea": 2482383216,
+"gen": "sub_93F62970",
+"ours": "htonl",
+"heur": "Bytes hash",
+"ratio": 1.0
+},
+{
+"gen_ea": 2482410136,
+"gen": "sub_93F69298",
+"ours": "command_info_showlist",
+"heur": "Bytes hash",
+"ratio": 1.0
+},
+{
+"gen_ea": 2482389440,
+"gen": "sub_93F641C0",
+"ours": "sprintf",
+"heur": "Bytes hash",
+"ratio": 1.0
+},
+{
+"gen_ea": 2482415576,
+"gen": "sub_93F6A7D8",
+"ours": "swab32",
+"heur": "Bytes hash",
+"ratio": 1.0
+},
+{
+"gen_ea": 2482413304,
+"gen": "sub_93F69EF8",
+"ours": "get_command",
+"heur": "Bytes hash",
+"ratio": 1.0
+},
+{
+"gen_ea": 2482413472,
+"gen": "sub_93F69FA0",
+"ours": "has_sub_commands",
+"heur": "Bytes hash",
+"ratio": 1.0
+},
+{
+"gen_ea": 2482400368,
+"gen": "sub_93F66C70",
+"ours": "rtc_time_read",
+"heur": "Bytes hash",
+"ratio": 1.0
+},
+{
+"gen_ea": 2482410184,
+"gen": "sub_93F692C8",
+"ours": "show_gpio_status",
+"heur": "Bytes hash",
+"ratio": 1.0
+},
+{
+"gen_ea": 2482400544,
+"gen": "sub_93F66D20",
+"ours": "gxos_get_rtc_time_ms",
+"heur": "Bytes hash",
+"ratio": 1.0
+},
+{
+"gen_ea": 2482413376,
+"gen": "sub_93F69F40",
+"ours": "get_sub_command",
+"heur": "Bytes hash",
+"ratio": 1.0
+},
+{
+"gen_ea": 2482381488,
+"gen": "sub_93F622B0",
+"ours": "mem_printf",
+"heur": "Bytes hash",
+"ratio": 1.0
+},
+{
+"gen_ea": 2482413164,
+"gen": "sub_93F69E6C",
+"ours": "command_new_help",
+"heur": "Bytes hash",
+"ratio": 1.0
+},
+{
+"gen_ea": 2482410260,
+"gen": "sub_93F69314",
+"ours": "command_info",
+"heur": "Bytes hash",
+"ratio": 1.0
+},
+{
+"gen_ea": 2482413548,
+"gen": "sub_93F69FEC",
+"ours": "do_command",
+"heur": "Bytes hash",
+"ratio": 1.0
+},
+{
+"gen_ea": 2482400224,
+"gen": "sub_93F66BE0",
+"ours": "rtc_time_start",
+"heur": "Related compilation unit",
+"ratio": 1.0
+},
+{
+"gen_ea": 2482400244,
+"gen": "sub_93F66BF4",
+"ours": "rtc_time_stop",
+"heur": "Related compilation unit",
+"ratio": 1.0
+},
+{
+"gen_ea": 2482384548,
+"gen": "sub_93F62EA4",
+"ours": "qm_malloc_init",
+"heur": "Same nodes, edges, loops and strongly connected components",
+"ratio": 0.991
+},
+{
+"gen_ea": 2482387416,
+"gen": "sub_93F639D8",
+"ours": "strlen",
+"heur": "Loop count",
+"ratio": 0.978
+},
+{
+"gen_ea": 2482387352,
+"gen": "sub_93F63998",
+"ours": "strncmp",
+"heur": "Same compilation unit",
+"ratio": 0.971
+},
+{
+"gen_ea": 1049292,
+"gen": "sub_1002CC",
+"ours": "Databahn_SetParameters",
+"heur": "Mnemonics small-primes-product",
+"ratio": 0.97
+},
+{
+"gen_ea": 2482415692,
+"gen": "sub_93F6A84C",
+"ours": "romfs_lookup",
+"heur": "Loop count",
+"ratio": 0.962
+},
+{
+"gen_ea": 2482385446,
+"gen": "sub_93F63226",
+"ours": "isxdigit",
+"heur": "Same compilation unit",
+"ratio": 0.958
+},
+{
+"gen_ea": 2482385636,
+"gen": "sub_93F632E4",
+"ours": "page_free",
+"heur": "Mnemonics small-primes-product",
+"ratio": 0.935
+},
+{
+"gen_ea": 2482385636,
+"gen": "sub_93F632E4",
+"ours": "free",
+"heur": "Mnemonics small-primes-product",
+"ratio": 0.935
+},
+{
+"gen_ea": 2482387216,
+"gen": "sub_93F63910",
+"ours": "strcpy",
+"heur": "Callee found diffing matches assembly (iteration #1)",
+"ratio": 0.929
+},
+{
+"gen_ea": 2482400264,
+"gen": "sub_93F66C08",
+"ours": "rtc_time_write",
+"heur": "Same constants",
+"ratio": 0.923
+},
+{
+"gen_ea": 2482386376,
+"gen": "sub_93F635C8",
+"ours": "puts",
+"heur": "Related compilation unit",
+"ratio": 0.916
+},
+{
+"gen_ea": 2482403772,
+"gen": "sub_93F679BC",
+"ours": "gxflash_readdata",
+"heur": "Related compilation unit",
+"ratio": 0.903
+},
+{
+"gen_ea": 1049408,
+"gen": "sub_100340",
+"ours": "Databahn_GetParameter",
+"heur": "Related compilation unit",
+"ratio": 0.892
+},
+{
+"gen_ea": 2482389380,
+"gen": "sub_93F64184",
+"ours": "vsprintf",
+"heur": "Same compilation unit",
+"ratio": 0.882
+},
+{
+"gen_ea": 2482404052,
+"gen": "sub_93F67AD4",
+"ours": "gxflash_getsize",
+"heur": "Mnemonics small-primes-product",
+"ratio": 0.877
+},
+{
+"gen_ea": 2482385576,
+"gen": "sub_93F632A8",
+"ours": "page_malloc",
+"heur": "Related compilation unit",
+"ratio": 0.876
+},
+{
+"gen_ea": 2482386140,
+"gen": "sub_93F634DC",
+"ours": "putc",
+"heur": "Related compilation unit",
+"ratio": 0.859
+},
+{
+"gen_ea": 2482385720,
+"gen": "sub_93F63338",
+"ours": "htoi",
+"heur": "Same compilation unit",
+"ratio": 0.851
+},
+{
+"gen_ea": 2482385804,
+"gen": "sub_93F6338C",
+"ours": "atoi",
+"heur": "Same compilation unit",
+"ratio": 0.85
+},
+{
+"gen_ea": 2482389484,
+"gen": "sub_93F641EC",
+"ours": "decompress_method",
+"heur": "Same compilation unit",
+"ratio": 0.842
+},
+{
+"gen_ea": 1049220,
+"gen": "sub_100284",
+"ours": "SetRegisterField",
+"heur": "Callee found diffing matches assembly (iteration #1)",
+"ratio": 0.839
+},
+{
+"gen_ea": 2482400860,
+"gen": "sub_93F66E5C",
+"ours": "udelay",
+"heur": "Related compilation unit",
+"ratio": 0.836
+},
+{
+"gen_ea": 2482379588,
+"gen": "sub_93F61B44",
+"ours": "partition_get",
+"heur": "Same compilation unit",
+"ratio": 0.809
+},
+{
+"gen_ea": 2482385364,
+"gen": "sub_93F631D4",
+"ours": "isdigit",
+"heur": "Related compilation unit",
+"ratio": 0.801
+},
+{
+"gen_ea": 1050176,
+"gen": "sub_100640",
+"ours": "uart_raw_putc",
+"heur": "Same MD Index and constants",
+"ratio": 0.791
+},
+{
+"gen_ea": 2482388636,
+"gen": "sub_93F63E9C",
+"ours": "itoa",
+"heur": "Callee found diffing matches assembly (iteration #1)",
+"ratio": 0.788
+},
+{
+"gen_ea": 2482413780,
+"gen": "sub_93F6A0D4",
+"ours": "exec_string",
+"heur": "Same compilation unit",
+"ratio": 0.786
+},
+{
+"gen_ea": 2482400184,
+"gen": "sub_93F66BB8",
+"ours": "rtc_start",
+"heur": "Same compilation unit",
+"ratio": 0.776
+},
+{
+"gen_ea": 2482418736,
+"gen": "sub_93F6B430",
+"ours": "arch_init",
+"heur": "Local affinity",
+"ratio": 0.772
+},
+{
+"gen_ea": 2482401704,
+"gen": "sub_93F671A8",
+"ours": "arch_init",
+"heur": "Local affinity",
+"ratio": 0.771
+},
+{
+"gen_ea": 2482384448,
+"gen": "sub_93F62E40",
+"ours": "split_frag",
+"heur": "Same compilation unit",
+"ratio": 0.768
+},
+{
+"gen_ea": 2482415636,
+"gen": "sub_93F6A814",
+"ours": "romfs_check_magic",
+"heur": "Same rare constant",
+"ratio": 0.763
+},
+{
+"gen_ea": 2482374604,
+"gen": "sub_93F607CC",
+"ours": "get_size_str",
+"heur": "Same rare KOKA hash",
+"ratio": 0.762
+},
+{
+"gen_ea": 2482384748,
+"gen": "sub_93F62F6C",
+"ours": "qm_malloc",
+"heur": "Same compilation unit",
+"ratio": 0.761
+},
+{
+"gen_ea": 2482408760,
+"gen": "sub_93F68D38",
+"ours": "flash_switch_cmd",
+"heur": "Related compilation unit",
+"ratio": 0.753
+},
+{
+"gen_ea": 2482386164,
+"gen": "sub_93F634F4",
+"ours": "gets",
+"heur": "Loop count",
+"ratio": 0.748
+},
+{
+"gen_ea": 2482387072,
+"gen": "sub_93F63880",
+"ours": "strcasecmp",
+"heur": "Same compilation unit",
+"ratio": 0.741
+},
+{
+"gen_ea": 2482386700,
+"gen": "sub_93F6370C",
+"ours": "readline",
+"heur": "Loop count",
+"ratio": 0.738
+},
+{
+"gen_ea": 2482387836,
+"gen": "sub_93F63B7C",
+"ours": "strstr",
+"heur": "Same nodes, edges, loops and strongly connected components",
+"ratio": 0.729
+},
+{
+"gen_ea": 1048848,
+"gen": "sub_100110",
+"ours": "gx6605s_dto",
+"heur": "Local affinity",
+"ratio": 0.727
+},
+{
+"gen_ea": 2482414060,
+"gen": "sub_93F6A1EC",
+"ours": "bootmenu",
+"heur": "Loop count",
+"ratio": 0.724
+},
+{
+"gen_ea": 1048988,
+"gen": "sub_10019C",
+"ours": "gx_setup_pll_mini_controller",
+"heur": "Callee found diffing matches assembly (iteration #1)",
+"ratio": 0.723
+},
+{
+"gen_ea": 1049496,
+"gen": "sub_100398",
+"ours": "Databahn_Init",
+"heur": "Loop count",
+"ratio": 0.719
+},
+{
+"gen_ea": 1049360,
+"gen": "sub_100310",
+"ours": "Databahn_Config",
+"heur": "Related compilation unit",
+"ratio": 0.716
+},
+{
+"gen_ea": 2482401812,
+"gen": "sub_93F67214",
+"ours": "arch_init",
+"heur": "Local affinity",
+"ratio": 0.716
+},
+{
+"gen_ea": 2482387476,
+"gen": "sub_93F63A14",
+"ours": "memset",
+"heur": "Same compilation unit",
+"ratio": 0.716
+},
+{
+"gen_ea": 2482399136,
+"gen": "sub_93F667A0",
+"ours": "zcfree",
+"heur": "Local affinity",
+"ratio": 0.714
+},
+{
+"gen_ea": 2482403712,
+"gen": "sub_93F67980",
+"ours": "gxflash_init",
+"heur": "Same compilation unit",
+"ratio": 0.71
+},
+{
+"gen_ea": 2482408680,
+"gen": "sub_93F68CE8",
+"ours": "gxflash_readdata",
+"heur": "Related compilation unit",
+"ratio": 0.706
+},
+{
+"gen_ea": 2482399160,
+"gen": "sub_93F667B8",
+"ours": "uart_compatible_putc",
+"heur": "Callee found diffing matches assembly (iteration #1)",
+"ratio": 0.706
+},
+{
+"gen_ea": 2482389604,
+"gen": "sub_93F64264",
+"ours": "decompress",
+"heur": "Same KOKA hash and MD-Index",
+"ratio": 0.697
+},
+{
+"gen_ea": 2482400700,
+"gen": "sub_93F66DBC",
+"ours": "gx_rtc_delay_us",
+"heur": "Same compilation unit",
+"ratio": 0.696
+},
+{
+"gen_ea": 2482399264,
+"gen": "sub_93F66820",
+"ours": "uart_try_getc",
+"heur": "Local affinity",
+"ratio": 0.694
+},
+{
+"gen_ea": 2482399220,
+"gen": "sub_93F667F4",
+"ours": "uart_getc",
+"heur": "Local affinity",
+"ratio": 0.678
+},
+{
+"gen_ea": 2482374664,
+"gen": "sub_93F60808",
+"ours": "partition_read",
+"heur": "Related compilation unit",
+"ratio": 0.676
+},
+{
+"gen_ea": 2482387604,
+"gen": "sub_93F63A94",
+"ours": "memcpy",
+"heur": "Same compilation unit",
+"ratio": 0.675
+},
+{
+"gen_ea": 2482387388,
+"gen": "sub_93F639BC",
+"ours": "partition_get",
+"heur": "Same nodes, edges, loops and strongly connected components",
+"ratio": 0.67
+},
+{
+"gen_ea": 2482374528,
+"gen": "sub_93F60780",
+"ours": "partition_read",
+"heur": "Related compilation unit",
+"ratio": 0.669
+},
+{
+"gen_ea": 1050496,
+"gen": "sub_100780",
+"ours": "sdram_reset_patch_s",
+"heur": "Related compilation unit",
+"ratio": 0.668
+},
+{
+"gen_ea": 1050496,
+"gen": "sub_100780",
+"ours": "sdram_reset_patch_e",
+"heur": "Related compilation unit",
+"ratio": 0.668
+},
+{
+"gen_ea": 1050500,
+"gen": "sub_100784",
+"ours": "sdram_reset_patch_s",
+"heur": "Related compilation unit",
+"ratio": 0.668
+},
+{
+"gen_ea": 1050500,
+"gen": "sub_100784",
+"ours": "sdram_reset_patch_e",
+"heur": "Related compilation unit",
+"ratio": 0.668
+},
+{
+"gen_ea": 2482432656,
+"gen": "sub_93F6EA90",
+"ours": "sflash_readdata",
+"heur": "Same compilation unit",
+"ratio": 0.663
+},
+{
+"gen_ea": 2482422236,
+"gen": "sub_93F6C1DC",
+"ours": "READ_REG",
+"heur": "Local affinity",
+"ratio": 0.661
+},
+{
+"gen_ea": 2482414828,
+"gen": "sub_93F6A4EC",
+"ours": "spi_start_work",
+"heur": "Related compilation unit",
+"ratio": 0.657
+},
+{
+"gen_ea": 2482414852,
+"gen": "sub_93F6A504",
+"ours": "spi_start_work",
+"heur": "Related compilation unit",
+"ratio": 0.657
+},
+{
+"gen_ea": 1048640,
+"gen": "sub_100040",
+"ours": "stage0_start",
+"heur": "Same rare assembly instruction",
+"ratio": 0.657
+},
+{
+"gen_ea": 2482417352,
+"gen": "sub_93F6AEC8",
+"ours": "gx_unmask_irq",
+"heur": "Local affinity",
+"ratio": 0.655
+},
+{
+"gen_ea": 2482401424,
+"gen": "sub_93F67090",
+"ours": "gx_unmask_irq",
+"heur": "Local affinity",
+"ratio": 0.653
+},
+{
+"gen_ea": 2482430284,
+"gen": "sub_93F6E14C",
+"ours": "READ_REG",
+"heur": "Local affinity",
+"ratio": 0.652
+},
+{
+"gen_ea": 2482386432,
+"gen": "sub_93F63600",
+"ours": "printf",
+"heur": "Related compilation unit",
+"ratio": 0.648
+},
+{
+"gen_ea": 2482417292,
+"gen": "sub_93F6AE8C",
+"ours": "gx_mask_irq",
+"heur": "Local affinity",
+"ratio": 0.648
+},
+{
+"gen_ea": 2482385520,
+"gen": "sub_93F63270",
+"ours": "malloc",
+"heur": "Related compilation unit",
+"ratio": 0.645
+},
+{
+"gen_ea": 2482387544,
+"gen": "sub_93F63A58",
+"ours": "vpu_svpu_hdmi_init",
+"heur": "Loop count",
+"ratio": 0.644
+},
+{
+"gen_ea": 2482409484,
+"gen": "sub_93F6900C",
+"ours": "config_videoout_ClockDIVConfig",
+"heur": "Related compilation unit",
+"ratio": 0.644
+},
+{
+"gen_ea": 2482409484,
+"gen": "sub_93F6900C",
+"ours": "config_videoout_ClockSourceSel",
+"heur": "Related compilation unit",
+"ratio": 0.644
+},
+{
+"gen_ea": 2482404340,
+"gen": "sub_93F67BF4",
+"ours": "flash_switch_type",
+"heur": "Same compilation unit",
+"ratio": 0.644
+},
+{
+"gen_ea": 2482385864,
+"gen": "sub_93F633C8",
+"ours": "simple_strtoull",
+"heur": "Same compilation unit",
+"ratio": 0.644
+},
+{
+"gen_ea": 2482400632,
+"gen": "sub_93F66D78",
+"ours": "gx_mask_fiq",
+"heur": "Related compilation unit",
+"ratio": 0.643
+},
+{
+"gen_ea": 2482383120,
+"gen": "sub_93F62910",
+"ours": "command_flash",
+"heur": "Same compilation unit",
+"ratio": 0.639
+},
+{
+"gen_ea": 2482383532,
+"gen": "sub_93F62AAC",
+"ours": "crc32",
+"heur": "Same compilation unit",
+"ratio": 0.633
+},
+{
+"gen_ea": 2482395284,
+"gen": "sub_93F65894",
+"ours": "heap_init",
+"heur": "Same compilation unit",
+"ratio": 0.63
+},
+{
+"gen_ea": 2482415984,
+"gen": "sub_93F6A970",
+"ours": "zImage_load_kernel",
+"heur": "Related compilation unit",
+"ratio": 0.63
+},
+{
+"gen_ea": 2482422940,
+"gen": "sub_93F6C49C",
+"ours": "WRITE_REG",
+"heur": "Local affinity",
+"ratio": 0.625
+},
+{
+"gen_ea": 2482387156,
+"gen": "sub_93F638D4",
+"ours": "strncasecmp",
+"heur": "Same compilation unit",
+"ratio": 0.596
+},
+{
+"gen_ea": 2482386116,
+"gen": "sub_93F634C4",
+"ours": "malloc_basic",
+"heur": "Related compilation unit",
+"ratio": 0.59
+},
+{
+"gen_ea": 2482386116,
+"gen": "sub_93F634C4",
+"ours": "free_basic",
+"heur": "Related compilation unit",
+"ratio": 0.59
+},
+{
+"gen_ea": 2482415476,
+"gen": "sub_93F6A774",
+"ours": "sflash_commandops",
+"heur": "Related compilation unit",
+"ratio": 0.589
+},
+{
+"gen_ea": 2482415496,
+"gen": "sub_93F6A788",
+"ours": "sflash_commandops",
+"heur": "Related compilation unit",
+"ratio": 0.589
+},
+{
+"gen_ea": 2482415516,
+"gen": "sub_93F6A79C",
+"ours": "sflash_commandops",
+"heur": "Related compilation unit",
+"ratio": 0.589
+},
+{
+"gen_ea": 2482394120,
+"gen": "sub_93F65408",
+"ours": "inflate_table",
+"heur": "Same compilation unit",
+"ratio": 0.584
+},
+{
+"gen_ea": 2482387264,
+"gen": "sub_93F63940",
+"ours": "strcat",
+"heur": "Related compilation unit",
+"ratio": 0.571
+},
+{
+"gen_ea": 2482382552,
+"gen": "sub_93F626D8",
+"ours": "run_kernel",
+"heur": "Related compilation unit",
+"ratio": 0.564
+},
+{
+"gen_ea": 1048576,
+"gen": "start",
+"ours": "ResetEntry",
+"heur": "Related compilation unit",
+"ratio": 0.56
+},
+{
+"gen_ea": 2482408060,
+"gen": "sub_93F68A7C",
+"ours": "decompress_method",
+"heur": "Same compilation unit",
+"ratio": 0.558
+},
+{
+"gen_ea": 2482415448,
+"gen": "sub_93F6A758",
+"ours": "sflash_commandops",
+"heur": "Related compilation unit",
+"ratio": 0.557
+},
+{
+"gen_ea": 2482416660,
+"gen": "sub_93F6AC14",
+"ours": "strcasecmp",
+"heur": "Same compilation unit",
+"ratio": 0.556
+},
+{
+"gen_ea": 2482385504,
+"gen": "sub_93F63260",
+"ours": "malloc",
+"heur": "Related compilation unit",
+"ratio": 0.553
+},
+{
+"gen_ea": 2482400484,
+"gen": "sub_93F66CE4",
+"ours": "gxos_get_rtc_time_us",
+"heur": "Related compilation unit",
+"ratio": 0.552
+},
+{
+"gen_ea": 2482384320,
+"gen": "sub_93F62DC0",
+"ours": "qm_insert_free",
+"heur": "Callee found diffing matches assembly (iteration #1)",
+"ratio": 0.542
+},
+{
+"gen_ea": 2482420960,
+"gen": "sub_93F6BCE0",
+"ours": "flash_switch_type",
+"heur": "Same compilation unit",
+"ratio": 0.541
+},
+{
+"gen_ea": 2482407768,
+"gen": "sub_93F68958",
+"ours": "decompress_method",
+"heur": "Same compilation unit",
+"ratio": 0.537
+},
+{
+"gen_ea": 2482433520,
+"gen": "sub_93F6EDF0",
+"ours": "command_boot",
+"heur": "Same compilation unit",
+"ratio": 0.523
+},
+{
+"gen_ea": 2482398376,
+"gen": "sub_93F664A8",
+"ours": "unlzo",
+"heur": "Loop count",
+"ratio": 0.523
+},
+{
+"gen_ea": 2482391132,
+"gen": "sub_93F6485C",
+"ours": "inflate",
+"heur": "Same compilation unit",
+"ratio": 0.516
+},
+{
+"gen_ea": 2482402788,
+"gen": "sub_93F675E4",
+"ours": "gpio_init",
+"heur": "Loop count",
+"ratio": 0.51
+},
+{
+"gen_ea": 2482442928,
+"gen": "sub_93F712B0",
+"ours": "gx_fiq_handler",
+"heur": "Same compilation unit",
+"ratio": 0.505
+},
+{
+"gen_ea": 2482403856,
+"gen": "sub_93F67A10",
+"ours": "arch_init",
+"heur": "Related compilation unit",
+"ratio": 0.502
+},
+{
+"gen_ea": 2482403888,
+"gen": "sub_93F67A30",
+"ours": "arch_init",
+"heur": "Related compilation unit",
+"ratio": 0.502
+},
+{
+"gen_ea": 2482403988,
+"gen": "sub_93F67A94",
+"ours": "arch_init",
+"heur": "Related compilation unit",
+"ratio": 0.502
+},
+{
+"gen_ea": 2482425116,
+"gen": "sub_93F6CD1C",
+"ours": "spi_reset_work",
+"heur": "Local affinity",
+"ratio": 0.501
+},
+{
+"gen_ea": 1048908,
+"gen": "sub_10014C",
+"ours": "gx6605s_pll_set",
+"heur": "Callee found diffing matches assembly (iteration #1)",
+"ratio": 0.315
+},
+{
+"gen_ea": 2482377492,
+"gen": "sub_93F61314",
+"ours": "partition_printf",
+"heur": "Same rare constant",
+"ratio": 0.31
+}
+],
+"unmatched": [
+{
+"ea": "00000",
+"name": "001001e4"
+},
+{
+"ea": "00001",
+"name": "00100518"
+},
+{
+"ea": "00002",
+"name": "00100594"
+},
+{
+"ea": "00003",
+"name": "0010062c"
+},
+{
+"ea": "00004",
+"name": "92880064"
+},
+{
+"ea": "00005",
+"name": "928800e0"
+},
+{
+"ea": "00006",
+"name": "928801b4"
+},
+{
+"ea": "00007",
+"name": "928801fc"
+},
+{
+"ea": "00008",
+"name": "928805a4"
+},
+{
+"ea": "00009",
+"name": "92880b64"
+},
+{
+"ea": "00010",
+"name": "92880c3c"
+},
+{
+"ea": "00011",
+"name": "92880c9c"
+},
+{
+"ea": "00012",
+"name": "92880e00"
+},
+{
+"ea": "00013",
+"name": "92880ef8"
+},
+{
+"ea": "00014",
+"name": "92880fbc"
+},
+{
+"ea": "00015",
+"name": "9288161c"
+},
+{
+"ea": "00016",
+"name": "92881924"
+},
+{
+"ea": "00017",
+"name": "92882654"
+},
+{
+"ea": "00018",
+"name": "9288266c"
+},
+{
+"ea": "00019",
+"name": "92882c78"
+},
+{
+"ea": "00020",
+"name": "92882c90"
+},
+{
+"ea": "00021",
+"name": "928833e0"
+},
+{
+"ea": "00022",
+"name": "92883454"
+},
+{
+"ea": "00023",
+"name": "92883518"
+},
+{
+"ea": "00024",
+"name": "92883534"
+},
+{
+"ea": "00025",
+"name": "92883590"
+},
+{
+"ea": "00026",
+"name": "928848d0"
+},
+{
+"ea": "00027",
+"name": "92884c28"
+},
+{
+"ea": "00028",
+"name": "92884c48"
+},
+{
+"ea": "00029",
+"name": "92884d64"
+},
+{
+"ea": "00030",
+"name": "92884da8"
+},
+{
+"ea": "00031",
+"name": "92884ec8"
+},
+{
+"ea": "00032",
+"name": "92884f40"
+},
+{
+"ea": "00033",
+"name": "92884f44"
+},
+{
+"ea": "00034",
+"name": "92884f78"
+},
+{
+"ea": "00035",
+"name": "928855f8"
+},
+{
+"ea": "00036",
+"name": "9288564c"
+},
+{
+"ea": "00037",
+"name": "928856c0"
+},
+{
+"ea": "00038",
+"name": "928856dc"
+},
+{
+"ea": "00039",
+"name": "928857b4"
+},
+{
+"ea": "00040",
+"name": "928857fc"
+},
+{
+"ea": "00041",
+"name": "92885874"
+},
+{
+"ea": "00042",
+"name": "928859a0"
+},
+{
+"ea": "00043",
+"name": "92885acc"
+},
+{
+"ea": "00044",
+"name": "92885d64"
+},
+{
+"ea": "00045",
+"name": "92885f78"
+},
+{
+"ea": "00046",
+"name": "92886150"
+},
+{
+"ea": "00047",
+"name": "92886828"
+},
+{
+"ea": "00048",
+"name": "92886838"
+},
+{
+"ea": "00049",
+"name": "92886848"
+},
+{
+"ea": "00050",
+"name": "92886860"
+},
+{
+"ea": "00051",
+"name": "92886884"
+},
+{
+"ea": "00052",
+"name": "928868ac"
+},
+{
+"ea": "00053",
+"name": "9288691c"
+},
+{
+"ea": "00054",
+"name": "92886958"
+},
+{
+"ea": "00055",
+"name": "9288696c"
+},
+{
+"ea": "00056",
+"name": "928869b4"
+},
+{
+"ea": "00057",
+"name": "92886a1c"
+},
+{
+"ea": "00058",
+"name": "92886a5c"
+},
+{
+"ea": "00059",
+"name": "92886c34"
+},
+{
+"ea": "00060",
+"name": "92886c88"
+},
+{
+"ea": "00061",
+"name": "92886cd8"
+},
+{
+"ea": "00062",
+"name": "92886e58"
+},
+{
+"ea": "00063",
+"name": "92886edc"
+},
+{
+"ea": "00064",
+"name": "928870a4"
+},
+{
+"ea": "00065",
+"name": "92887180"
+},
+{
+"ea": "00066",
+"name": "9288723c"
+},
+{
+"ea": "00067",
+"name": "92887274"
+},
+{
+"ea": "00068",
+"name": "928872cc"
+},
+{
+"ea": "00069",
+"name": "9288730c"
+},
+{
+"ea": "00070",
+"name": "92887488"
+},
+{
+"ea": "00071",
+"name": "928874d8"
+},
+{
+"ea": "00072",
+"name": "92887520"
+},
+{
+"ea": "00073",
+"name": "9288753c"
+},
+{
+"ea": "00074",
+"name": "928879fc"
+},
+{
+"ea": "00075",
+"name": "92887a1c"
+},
+{
+"ea": "00076",
+"name": "92888c2c"
+},
+{
+"ea": "00077",
+"name": "92888c30"
+},
+{
+"ea": "00078",
+"name": "92888c48"
+},
+{
+"ea": "00079",
+"name": "92888c5c"
+},
+{
+"ea": "00080",
+"name": "92888c98"
+},
+{
+"ea": "00081",
+"name": "92888ef8"
+},
+{
+"ea": "00082",
+"name": "928890c8"
+},
+{
+"ea": "00083",
+"name": "9288910c"
+},
+{
+"ea": "00084",
+"name": "92889128"
+},
+{
+"ea": "00085",
+"name": "9288935c"
+},
+{
+"ea": "00086",
+"name": "928893ac"
+},
+{
+"ea": "00087",
+"name": "928893e4"
+},
+{
+"ea": "00088",
+"name": "928895a4"
+},
+{
+"ea": "00089",
+"name": "92889614"
+},
+{
+"ea": "00090",
+"name": "928896a8"
+},
+{
+"ea": "00091",
+"name": "92889f50"
+},
+{
+"ea": "00092",
+"name": "9288a050"
+},
+{
+"ea": "00093",
+"name": "9288a17c"
+},
+{
+"ea": "00094",
+"name": "9288a1c0"
+},
+{
+"ea": "00095",
+"name": "9288a238"
+},
+{
+"ea": "00096",
+"name": "9288a260"
+},
+{
+"ea": "00097",
+"name": "9288a290"
+},
+{
+"ea": "00098",
+"name": "9288a324"
+},
+{
+"ea": "00099",
+"name": "9288a414"
+},
+{
+"ea": "00100",
+"name": "9288a450"
+},
+{
+"ea": "00101",
+"name": "9288a46c"
+},
+{
+"ea": "00102",
+"name": "9288a6e4"
+},
+{
+"ea": "00103",
+"name": "9288a6f4"
+},
+{
+"ea": "00104",
+"name": "9288a740"
+},
+{
+"ea": "00105",
+"name": "9288a7ac"
+},
+{
+"ea": "00106",
+"name": "9288ab00"
+}
+]
+}
