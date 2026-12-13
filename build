@@ -1,0 +1,85 @@
+#!/bin/bash
+
+if [ -z "$GX_PREFIX" ]; then
+    GX_PREFIX="/opt/goxceed"
+fi
+export GX_PREFIX
+
+GXSRC_PATH=$(cd `dirname $0`; pwd)
+BUILD_MODE="release"
+
+# set_env $ARCH $BOARD $CONFIG
+set_env() {
+    ARCH=$1
+    BOARD=$2
+    CONFIG=$3
+
+    export ARCH BOARD CONFIG
+}
+
+build_clean() {
+    make clean
+}
+
+# build <chip> <board> <config>
+build() {
+    CHIP=$1
+    case "$CHIP" in
+        gx3201)
+            ARCH=csky
+            ;;
+        gx3200)
+            ARCH=arm
+            ;;
+        *)
+            echo "EORROR CHIP_ID: $CHIP"
+            exit 1
+            ;;
+    esac
+    
+    BOARD=$2
+    CONFIG=$3
+    set_env $ARCH $BOARD $CONFIG
+	
+    if [ ! -f conf/$CHIP/$BOARD/$CONFIG.config ]; then
+	echo "file conf/$CHIP/$BOARD/$CONFIG.config not exist, please check."
+	exit 1
+    fi
+    
+    cp conf/$CHIP/$BOARD/$CONFIG.config .config
+
+    #if use build to compile, modify nfs addr automatically
+    IP=`LC_ALL=C ifconfig eth0 | grep -E 'inet addr:' | cut -d: -f2 | awk '{ print $1}'`
+    BIP=`echo $IP | awk -F. '{print $1 "." $2 "." $3 "." $4+1}'`
+    sed -i -e "s/nfsroot=*\([.0-9]*\)/nfsroot=$IP/" -e "s/v3 ip=*\([.0-9]*\)/v3 ip=$BIP/" .config
+
+    make clean
+    make
+    
+    if [ "$3" = "otalib" ]; then
+	make install
+    fi
+}
+
+if [ $# -le 2 ]; then
+    if [ "$1" = "clean" ]; then
+        build_clean
+    else
+        echo ""
+        echo "./build <chip> <board> <.config>"
+	echo ""
+	echo "  chip    list : gx3201"
+	echo "  board   list : generic|dvbs-6602|dvbs-6601|dvbc-3201e|dvbc-3201|dvbt2-3201|3231|test"
+	echo "  .config list : release|debug|boot|otalib"
+	echo ""
+        echo "  eg: ./build gx3201 generic debug"
+        echo "      ./build gx3201 dvbs-6601 release"
+        echo "      ./build gx3201 dvbc-3201e release"
+        echo ""
+        echo "./build clean"
+        echo ""
+    fi
+    exit 1
+fi
+
+build $@

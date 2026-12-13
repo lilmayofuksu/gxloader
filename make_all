@@ -1,0 +1,5 @@
+rm .config
+cp conf/gx3113/config-GX3113-CPU216-DDR161-32m-Sflash-Ecos-LIB .config
+make clean;make
+cp output/libgxloader.a /opt/goxceed/arm-ecos/lib
+cp include/gxloader.h /opt/goxceed/arm-ecos/include

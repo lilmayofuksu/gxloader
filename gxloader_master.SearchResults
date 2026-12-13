@@ -1,0 +1,9 @@
+---- g_cvbs_mode Æ¥Åä (8 in 7 ÎÄ¼þ) ----
+board-init.c (board\gx3200\board-generic):enum cvbs_mode_enum g_cvbs_mode = G_PAL;
+board-init.c (board\gx3201\board-dvbc-3201):enum cvbs_mode_enum g_cvbs_mode = G_PAL;
+board-init.c (board\gx3201\board-dvbc-3201e):enum cvbs_mode_enum g_cvbs_mode = G_PAL;
+board-init.c (board\gx3201\board-dvbs-6601):enum cvbs_mode_enum g_cvbs_mode = G_PAL;
+board-init.c (board\gx3201\board-dvbs-6602):enum cvbs_mode_enum g_cvbs_mode = G_PAL;
+board-init.c (board\gx3201\board-generic):enum cvbs_mode_enum g_cvbs_mode = G_NTSC_M; //G_PAL;
+boot.c:extern enum cvbs_mode_enum g_cvbs_mode;
+boot.c:		platform_show_logo((u8*)part.dest, logo_max_size, g_cvbs_mode, g_ypbpr_hdmi_mode);

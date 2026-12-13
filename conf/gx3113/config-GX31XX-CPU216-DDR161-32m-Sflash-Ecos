@@ -1,0 +1,250 @@
+#
+# Configurations for Boot Loader
+#
+
+##############################################################
+#
+## I   SOC architechture
+#
+##############################################################
+#
+##ARCH 
+#
+CONFIG_ARCH = ARM
+#CONFIG_ARCH = CK
+
+#
+## cpu serials: GX3113/GX3200 for ARM, GX30XX/GX6XXX for CK
+#
+CONFIG_CPU = gx3113
+#CONFIG_CPU = gx3200
+#CONFIG_CPU = gx3001
+#CONFIG_CPU = gx6107
+
+# Board type, gx3113/gx3200 is generic board for GX3113/Gx3200 separately
+BOARD = generic
+#BOARD = sulang
+
+# SOC revision
+CONFIG_CPU_REV = 3
+
+
+##################################################################
+#
+##II  OS CHOICE and Option
+#
+##################################################################
+#
+##OS choice
+#
+ENABLE_ECOS_OS = y
+ENABLE_LINUX_OS = n
+
+##################################################################
+#
+##III  Function module DMA and ATE will enable interrupts and MMU
+#
+##################################################################
+#
+##Now, you only choose either ATE or OTA function 
+#
+ENABLE_TEST = n
+
+ENABLE_DMA  = n
+ENABLE_ATE  = n
+ENABLE_OTA  = n
+
+#
+## LOGO support
+#
+ENABLE_LOGO = y
+# LOGO TYPE, choice: 0 , 1  0 Standard, 1 type for NC company
+CONFIG_LOGO_TYPE = 0 
+
+
+#################################################################
+#
+##IV Debug option
+#
+#################################################################
+
+# Debug support
+ENABLE_GDB_DEBUG = n
+
+# if you set <0, you'll enter prompt directly
+CONFIG_BOOTDELAY = 0
+
+# UART 0/1/2/3(NOTE: if you want to use gxdownloader, you MUST set 0)
+CONFIG_UART_PORT = 0
+CONFIG_UART_BAUDRATE = 115200
+
+#some commands (for example, sflash erase/write/read) need this switch open
+ENABLE_FULLFUNCTION = n
+
+# The auto command after delay, if you set NULL, you'll enter prompt directly
+#CONFIG_AUTO_BOOT_CMD = help
+CONFIG_AUTO_BOOT_CMD = boot romfs 
+
+# RELEASE VERSION = y, DEVELOPER VERSION = n
+ENABLE_RELEASE = y
+
+ENABLE_CONFIGURE = n
+
+
+################################################################
+#
+##V CPU configure optition include GX3113 GX3200 etc
+#
+################################################################
+
+#
+# XTAL CHOISE Choice:4000000 27000000
+#
+XTAL_CLOCK_FREQ  =  27000000
+
+# Total SDR /DDR SIZE Choice: 64(64MB)  128  256  	    
+DRAM_SIZE = 32
+HOLE_SIZE = 13
+
+FRAME_COUNT = 4
+#
+##free buffer for Qt in Linux OS */
+#
+FREEBUFFER_SIZE = 0
+
+# SDR /DDR /DDR2   	    
+CONFIG_DDRTYPE  =  DDR
+
+#
+#
+#GX3113  PLL  CONFIG  CHOICE
+#
+#
+
+# PLL MULTIPLE CONFIG
+ENABLE_PLLDTO_CLOCK_FREQ_390MHZ_gx3113           =   n
+ENABLE_PLLDTO_CLOCK_FREQ_396MHZ_gx3113           =   y
+ENABLE_PLLDTO_CLOCK_FREQ_402MHZ_gx3113           =   n
+ENABLE_PLLDTO_CLOCK_FREQ_408MHZ_gx3113           =   n
+
+# CPU CLOCK CHOISE
+ENABLE_CPU_CLOCK_FREQ_108MHZ_gx3113              =   n
+ENABLE_CPU_CLOCK_FREQ_120MHZ_gx3113              =   n
+ENABLE_CPU_CLOCK_FREQ_216MHZ_gx3113              =   y
+ENABLE_CPU_CLOCK_FREQ_264MHZ_gx3113              =   n
+
+#SDRAM CLOCK CHOISE
+ENABLE_RAM_CLOCK_FREQ_SDC_141MHZ_gx3113              =   n
+ENABLE_RAM_CLOCK_FREQ_SDC_150MHZ_gx3113              =   n
+ENABLE_RAM_CLOCK_FREQ_SDC_162MHZ_gx3113              =   y
+ENABLE_RAM_CLOCK_FREQ_SDC_171MHZ_gx3113              =   n
+ENABLE_RAM_CLOCK_FREQ_SDC_177MHZ_gx3113              =   n
+
+# GX3113 SDRAM Phase
+# WARNING: Incorrect value maybe make your system unstable
+# Typical Configurations:
+# 180MHz : 				0x000003b0
+# 171MHz : 				0x000003f0
+# 168MHz - 162MHz : 	0x000003f0
+# 159MHz - 150MHz : 	0x00000470
+# 141MHz: 				0x000004b0
+CONFIG_DDRDLL_PHASE_gx3113 = 0x000003f0
+
+# SOC modules cold/hot reset
+CONFIG_RESET_DRAM1_gx3113 = 0x00400001
+CONFIG_RESET_DRAM2_gx3113 = 0x00400001
+
+
+#
+#
+#  GX3200  PLL  CHOICE
+#
+#
+
+#CPU CLOCK CHOICE
+ENABLE_CPU_CLOCK_FREQ_189MHZ_gx3200              =   n
+ENABLE_CPU_CLOCK_FREQ_202MHZ_gx3200              =   n
+ENABLE_CPU_CLOCK_FREQ_229MHZ_gx3200              =   n
+ENABLE_CPU_CLOCK_FREQ_243MHZ_gx3200              =   n
+ENABLE_CPU_CLOCK_FREQ_270MHZ_gx3200              =   n
+ENABLE_CPU_CLOCK_FREQ_297MHZ_gx3200              =   y
+ENABLE_CPU_CLOCK_FREQ_324MHZ_gx3200              =   n
+ENABLE_CPU_CLOCK_FREQ_337MHZ_gx3200              =   n
+ENABLE_CPU_CLOCK_FREQ_351MHZ_gx3200              =   n
+ENABLE_CPU_CLOCK_FREQ_364MHZ_gx3200              =   n
+ENABLE_CPU_CLOCK_FREQ_378MHZ_gx3200              =   n
+
+#SDC SDRAM CLOCK CHOISE
+ENABLE_RAM_CLOCK_FREQ_SDC_94MHZ_gx3200               =   n
+ENABLE_RAM_CLOCK_FREQ_SDC_168MHZ_gx3200              =   y
+ENABLE_RAM_CLOCK_FREQ_SDC_175MHZ_gx3200              =   n
+ENABLE_RAM_CLOCK_FREQ_SDC_189MHZ_gx3200              =   n
+ENABLE_RAM_CLOCK_FREQ_SDC_237MHZ_gx3200              =   n
+
+#DDR SDRAM CLOCK CHOISE
+ENABLE_RAM_CLOCK_FREQ_DDR_175MHZ_gx3200              =   n
+ENABLE_RAM_CLOCK_FREQ_DDR_189MHZ_gx3200              =   n
+ENABLE_RAM_CLOCK_FREQ_DDR_202MHZ_gx3200              =   n
+ENABLE_RAM_CLOCK_FREQ_DDR_229MHZ_gx3200              =   n
+ENABLE_RAM_CLOCK_FREQ_DDR_243MHZ_gx3200              =   n
+ENABLE_RAM_CLOCK_FREQ_DDR_270MHZ_gx3200              =   n
+ENABLE_RAM_CLOCK_FREQ_DDR_297MHZ_gx3200              =   y
+ENABLE_RAM_CLOCK_FREQ_DDR_324MHZ_gx3200              =   n
+ENABLE_RAM_CLOCK_FREQ_DDR_337MHZ_gx3200              =   n
+ENABLE_RAM_CLOCK_FREQ_DDR_351MHZ_gx3200              =   n
+ENABLE_RAM_CLOCK_FREQ_DDR_364MHZ_gx3200              =   n
+ENABLE_RAM_CLOCK_FREQ_DDR_378MHZ_gx3200              =   n
+
+
+# SOC modules cold/hot reset
+CONFIG_RESET_DRAM1_gx3200 = 0x00000001
+CONFIG_RESET_DRAM2_gx3200 = 0x00000001
+
+
+#############################################################
+#
+##VI FS/Flash support
+#
+#############################################################
+ENABLE_ROOTFS_YAFFS2 = n
+ENABLE_ROOTFS_ROMFS = y
+
+ENABLE_SPIFLASH = y
+ENABLE_NORFLASH = n
+ENABLE_NANDFLASH = n
+
+
+#############################################################
+#
+##VII Component configurations, usually you needn't modify them 
+#
+#############################################################
+
+#
+##config the vedio register depending on DDR freq
+#
+ENABLE_VEDIO = y
+ENABLE_PANEL = n
+
+ENABLE_IRQ   = n
+
+ENABLE_CLOSE_PINGPANG = y
+ENABLE_USB = y
+ENABLE_SMARTCARD1 = y
+ENABLE_SMARTCARD2 = n
+#
+# set CONFIG_SPIFLASH = y first, usually we chose SPI1
+#
+ENABLE_SPI1 	= y
+ENABLE_SPI2 	= n
+ENABLE_SPI3 	= n
+ENABLE_MMC1 	= y
+ENABLE_MMC2 	= n
+ENABLE_NET   	= n
+
+#
+##component which usually is configured n
+#
+ENABLE_I2C  = n
+ENABLE_IRR  = n
+ENABLE_RTC  = y

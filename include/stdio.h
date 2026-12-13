@@ -1,0 +1,41 @@
+#ifndef __STDIO_H__
+#define __STDIO_H__
+
+// stdarg
+typedef void *va_list;
+
+// size of memory storing the data with specified type
+// data size must be multiple of sizeof(int) : 4 bytes
+#define __va_rounded_size(TYPE)  \
+  (((sizeof (TYPE) + sizeof (int) - 1) / sizeof (int)) * sizeof (int))
+
+// stdarg standard macros
+#define va_start(AP, LASTARG)   (AP = (va_list) __builtin_next_arg(LASTARG))
+#define va_end(AP)
+#define va_arg(AP, TYPE)        (AP = (va_list) ((char *) (AP) + __va_rounded_size (TYPE)), *((TYPE *) (void *) ((char *) (AP) - __va_rounded_size(TYPE))))
+
+/* function prototypes */
+
+//int sprintf(char *buf, const char *fmt, ...) __attribute__ ((format(printf, 2, 3)));
+int sprintf(char * buf, const char *fmt, ...)
+		__attribute__ ((format (__printf__, 2, 3)));
+int vsprintf(char *buf, const char *fmt, va_list args);
+
+int printf(const char *fmt, ...);
+int putc(int ch);
+int getc(void);
+char *readline(const char *prompt);
+
+void puts(const char *t);
+void putnstr(const char *t, int size);
+char *gets(char *str, int maxlen, int flag);
+
+void heap_init(void *startptr, unsigned int size);
+void *malloc(int size);
+void free(void *ptr);
+void *realloc(void *p, int size);
+void page_free(unsigned char *p);
+unsigned char *page_malloc(unsigned long size);
+
+#endif
+

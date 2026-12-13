@@ -1,0 +1,414 @@
+##############################################################################
+#  						   CONFIDENTIAL								
+#        Hangzhou GuoXin Science and Technology Co., Ltd.             
+#                   (C)2007-2008, All right reserved
+##############################################################################
+# File Name : gdbconfig
+# Author    : LINJJ
+# Project   : API
+# Type      : GDB Debug Config Script
+##############################################################################
+# Purpose   : This Script is used for gdbinit.
+##############################################################################
+# Release History:
+# VERSION      Date          AUTHOR         Description
+#   0.1      2008.04.08       Linjj          Creation
+#   0.2      2008.04.23       Linjj         °ÑÔ­ÏÈµÄifÅÐ¶ÏÈ«²¿×ª»»Îªdefine
+#                                           ×Ô¶¨ÒåÃüÁî,ÓÐÀûÓÚÔÚgdbµ÷ÊÔÖÐ½øÐÐ
+#                                           source²Ù×÷.
+##############################################################################
+
+################################################
+# CPU CLOCK CONFIG
+################################################
+define jtag_cpu_config
+    if ($CPU_CLOCK_FREQ_108MHZ == 1)
+        set *(int *)0x0050a024 = 0x00000080
+        set *(int *)0x0050a0c0 = 0x0000A912
+    end
+    if ($CPU_CLOCK_FREQ_120MHZ == 1)
+        set *(int *)0x0050a024 = 0x00000080
+        set *(int *)0x0050a0c0 = 0x0000A914
+    end
+    if ($CPU_CLOCK_FREQ_216MHZ == 1)
+        set *(int *)0x0050a024 = 0x00020080
+        set *(int *)0x0050a0c0 = 0x0000A924
+    end
+    if ($CPU_CLOCK_FREQ_264MHZ == 1)
+        set *(int *)0x0050a024 = 0x00020080
+        set *(int *)0x0050a0c0 = 0x0000A92c
+    end
+    if ($CPU_CLOCK_FREQ_300MHZ == 1)
+        set *(int *)0x0050a024 = 0x00020080
+        set *(int *)0x0050a0c0 = 0x0000A932
+    end
+end
+document jtag_cpu_config
+    CPU Clock Config.
+end
+
+################################################
+# PLLDTO CLOCK CONFIG
+################################################
+define jtag_pll_config
+    if ($PLLDTO_CLOCK_FREQ_390MHZ == 1)
+        set *(int *)0x0050a0cc = 0x0000A941
+    end
+    if ($PLLDTO_CLOCK_FREQ_396MHZ == 1)
+        set *(int *)0x0050a0cc = 0x0000A942
+    end
+    if ($PLLDTO_CLOCK_FREQ_402MHZ == 1)
+        set *(int *)0x0050a0cc = 0x0000A943
+    end
+    if ($PLLDTO_CLOCK_FREQ_408MHZ == 1)
+        set *(int *)0x0050a0cc = 0x0000A944
+    end
+end
+document jtag_pll_config
+    PLLDTO Clock Config.
+end
+
+################################################
+# DDR CLOCK CONFIG
+################################################
+define jtag_ddr_clock_config
+    if ($GX3110_MPW_DOT13_BOARD == 1)
+        if ( $RAM_CLOCK_FREQ_108MHZ == 1)
+            set *(int *)0x0050a0c4 = 0x0000c924
+        end
+        if ( $RAM_CLOCK_FREQ_120MHZ == 1)
+            set *(int *)0x0050a0c4 = 0x0000c928
+        end
+        if ( $RAM_CLOCK_FREQ_141MHZ == 1)
+            set *(int *)0x0050a0c4 = 0x0000c92f
+        end
+        if ( $RAM_CLOCK_FREQ_144MHZ == 1)
+            set *(int *)0x0050a0c4 = 0x0000c930
+        end
+    end
+    if ($GX3110_MPW_DOT12_BOARD == 1)
+        if ( $RAM_CLOCK_FREQ_177MHZ == 1)
+            set *(int *)0x0050a0c4 = 0x0000c93b
+        end
+        if ( $RAM_CLOCK_FREQ_174MHZ == 1)
+            set *(int *)0x0050a0c4 = 0x0000c93a
+        end
+        if ( $RAM_CLOCK_FREQ_171MHZ == 1)
+            set *(int *)0x0050a0c4 = 0x0000c939
+        end
+        if ( $RAM_CLOCK_FREQ_168MHZ == 1)
+            set *(int *)0x0050a0c4 = 0x0000c938
+        end
+        if ( $RAM_CLOCK_FREQ_165MHZ == 1)
+            set *(int *)0x0050a0c4 = 0x0000c937
+        end
+        if ( $RAM_CLOCK_FREQ_162MHZ == 1)
+            set *(int *)0x0050a0c4 = 0x0000c936
+        end
+        if ( $RAM_CLOCK_FREQ_159MHZ == 1)
+            set *(int *)0x0050a0c4 = 0x0000c935
+        end
+        if ( $RAM_CLOCK_FREQ_156MHZ == 1)
+            set *(int *)0x0050a0c4 = 0x0000c934
+        end
+        if ( $RAM_CLOCK_FREQ_153MHZ == 1)
+            set *(int *)0x0050a0c4 = 0x0000c933
+        end
+        if ( $RAM_CLOCK_FREQ_150MHZ == 1)
+            set *(int *)0x0050a0c4 = 0x0000c932
+        end
+        if ( $RAM_CLOCK_FREQ_147MHZ == 1)
+            set *(int *)0x0050a0c4 = 0x0000c931
+        end
+        if ( $RAM_CLOCK_FREQ_144MHZ == 1)
+            set *(int *)0x0050a0c4 = 0x0000c930
+        end
+        if ( $RAM_CLOCK_FREQ_141MHZ == 1)
+            set *(int *)0x0050a0c4 = 0x0000c92f
+        end
+        if ( $RAM_CLOCK_FREQ_120MHZ == 1)
+            set *(int *)0x0050a0c4 = 0x0000c928
+        end
+        if ( $RAM_CLOCK_FREQ_108MHZ == 1)
+            set *(int *)0x0050a0c4 = 0x0000c924
+        end
+    end
+    if ($GX3110_NRE_DOT12_BOARD == 1)
+        if ( $RAM_CLOCK_FREQ_162MHZ == 1)
+            set *(int *)0x0050a0c4 = 0x0000c936
+        end
+        if ( $RAM_CLOCK_FREQ_150MHZ == 1)
+            set *(int *)0x0050a0c4 = 0x0000c932
+        end
+        if ( $RAM_CLOCK_FREQ_141MHZ == 1)
+            set *(int *)0x0050a0c4 = 0x0000c92f
+        end
+    end
+end
+document jtag_ddr_clock_config
+    DDR Clock Config.
+end
+
+define jtag_ddr_size_config
+    set $TWR	= $arg0
+    set $TRC    = $arg1
+    set $TRP	= $arg2
+    set $TRAS	= $arg3
+    set $TCL    = $arg4
+    set $TRCD   = $arg5
+
+    set *(int *)0x01000000 = 0x0
+	set *(int *)0x1000000 |= ($TWR << 0)
+	set *(int *)0x1000000 |= ($TRC << 3)
+	set *(int *)0x1000000 |= ($TRP << 8)
+	set *(int *)0x1000000 |= ($TRAS << 11)
+	set *(int *)0x1000000 |= ($TCL << 15)	  
+	set *(int *)0x1000000 |= ($TRCD << 18)
+   
+    set *(int *)0x1000004 &= ~(7 << 0)
+    if ($CHOISE_CONFIG_DDR == 1)
+        set *(int *)0x1000004 |= 0x1
+    end
+    if ($CHOISE_CONFIG_SDR == 1)
+        set *(int *)0x1000004 |= 0x0
+    end
+	set *(int *)0x1000004 |= (0x1 << 29)
+	set *(int *)0x1000004 &= ~(1 << 9)
+	set *(int *)0x1000004 &= ~(0x07 << 6)
+	set *(int *)0x1000004 &= ~(0x07 << 3)
+
+	if ($DRAM_16M_BIT == 1)
+		set *(int *)0x1000004 	|=  (0 << 6)	
+	end
+	if ($DRAM_64M_BIT == 1)
+		set *(int *)0x1000004 	|=  (1 << 6)	
+	end
+	if ($DRAM_128M_BIT == 1)
+		set *(int *)0x1000004 	|=  (2 << 6)	
+	end
+	if ($DRAM_256M_BIT == 1)
+		set *(int *)0x1000004 	|=  (3 << 6)	
+	end
+	if ($DRAM_512M_BIT == 1)
+		set *(int *)0x1000004 	|=  (4 << 6)	
+	end
+	if ($DRAM_1024M_BIT == 1)
+        if($DRAM_HAD_TWO == 1)
+		    set *(int *)0x1000004 	|=  (1 << 9)	
+		    set *(int *)0x1000004 	|=  (4 << 6)	
+		    set *(int *)0x1000004 	|=  (4 << 3)	
+        else
+		    set *(int *)0x1000004 	|=  (5 << 6)	
+        end
+	end
+end
+document jtag_ddr_size_config
+    DDR Size Config.
+end
+
+define jtag_ddr_phrase_config
+    if ($GX3110_MPW_DOT13_BOARD == 1)
+        if ( $RAM_CLOCK_FREQ_108MHZ == 1)
+            set *(int *)0x0050a150 = 0x00000432
+        end
+        if ( $RAM_CLOCK_FREQ_120MHZ == 1)
+            set *(int *)0x0050a150 = 0x00000432
+        end
+        if ( $RAM_CLOCK_FREQ_141MHZ == 1)
+            set *(int *)0x0050a150 = 0x000003ef
+        end
+        if ( $RAM_CLOCK_FREQ_144MHZ == 1)
+            set *(int *)0x0050a150 = 0x000003ef
+        end
+    end
+    if ($GX3110_MPW_DOT12_BOARD == 1)
+        if ( $RAM_CLOCK_FREQ_177MHZ == 1)
+            set *(int *)0x0050a150 = 0x00000370 
+        end
+        if ( $RAM_CLOCK_FREQ_174MHZ == 1)
+            set *(int *)0x0050a150 = 0x00000470 
+        end
+        if ( $RAM_CLOCK_FREQ_171MHZ == 1)
+            set *(int *)0x0050a150 = 0x00000470 
+        end
+        if ( $RAM_CLOCK_FREQ_168MHZ == 1)
+            set *(int *)0x0050a150 = 0x000004b0
+        end
+        if ( $RAM_CLOCK_FREQ_165MHZ == 1)
+            set *(int *)0x0050a150 = 0x000004b0
+        end
+        if ( $RAM_CLOCK_FREQ_162MHZ == 1)
+            set *(int *)0x0050a150 = 0x000004b0
+        end
+        if ( $RAM_CLOCK_FREQ_159MHZ == 1)
+            set *(int *)0x0050a150 = 0x000004f0 
+        end
+        if ( $RAM_CLOCK_FREQ_156MHZ == 1)
+            set *(int *)0x0050a150 = 0x000004f0 
+        end
+        if ( $RAM_CLOCK_FREQ_153MHZ == 1)
+            set *(int *)0x0050a150 = 0x000004f0
+        end
+        if ( $RAM_CLOCK_FREQ_150MHZ == 1)
+            set *(int *)0x0050a150 = 0x000004f0 
+        end
+        if ( $RAM_CLOCK_FREQ_147MHZ == 1)
+            set *(int *)0x0050a150 = 0x000000b0
+        end
+        if ( $RAM_CLOCK_FREQ_144MHZ == 1)
+            set *(int *)0x0050a150 = 0x000000b0
+        end
+        if ( $RAM_CLOCK_FREQ_141MHZ == 1)
+            set *(int *)0x0050a150 = 0x000000b0
+        end
+        if ( $RAM_CLOCK_FREQ_120MHZ == 1)
+            set *(int *)0x0050a150 = 0x000000b0
+        end
+        if ( $RAM_CLOCK_FREQ_108MHZ == 1)
+            if($DRAM_HAD_TWO == 1) 
+                set *(int *)0x0050a150 = 0x32
+            else
+                set *(int *)0x0050a150 = 0x000000b0
+            end
+        end
+    end
+    if ($GX3110_NRE_DOT12_BOARD == 1)
+        if ( $RAM_CLOCK_FREQ_141MHZ == 1)
+            set *(int *)0x0050a150 = 0x000004b0
+        end
+        if ( $RAM_CLOCK_FREQ_150MHZ == 1)
+            set *(int *)0x0050a150 = 0x00000470
+        end
+        if ( $RAM_CLOCK_FREQ_162MHZ == 1)
+            set *(int *)0x0050a150 = 0x000003f0
+        end
+    end
+end
+document jtag_ddr_phrase_config
+    DDR Phrase Config.
+end
+
+define jtag_ddr_examine
+    set $i = 0
+    while ($i < 150)
+        set $sdc_status = *(int *)0x1000010
+        set $i = $i + 1
+    end
+
+    printf "[SDC STATUS     0x01000010  : 0x%08lX]\n\n",$sdc_status
+    if (($sdc_status >> 24) == 0x10)
+        set print array on
+        set print pretty on
+        set print union on
+        load
+    else
+        printf "\n[SdramExamine]error,please make sure sdram clock and size right.\n"
+    end
+end
+document jtag_ddr_examine
+    SDRAM Phrase Self Examine.
+end
+
+define jtagstart
+    jtag_cpu_config
+    jtag_ddr_clock_config
+    jtag_pll_config
+
+    set *(int *)0x0050a170 = 0x08002400
+    
+    if ($GX3110_MPW_DOT13_BOARD == 1)
+        jtag_ddr_size_config 3 15 4 8 2 4
+    end
+    if ($GX3110_MPW_DOT12_BOARD == 1)
+        jtag_ddr_size_config 3 15 4 8 6 4
+    end
+    if ($GX3110_NRE_DOT12_BOARD == 1)
+        jtag_ddr_size_config 3 15 4 8 3 4
+    end
+
+    jtag_ddr_phrase_config
+
+    # Ð¡ÓÚ147M
+    if (*(int *)0x0050a0c4 <= 0x0000c931)
+        set *(int *)0x110006c = 0x7ff
+        set *(int *)0x1100070 = 0x7ff
+        set *(int *)0x1100074 = 0x7ff
+        set *(int *)0x1100078 = 0x7ff
+    else
+        # 150M - 162M
+        if (*(int *)0x0050a0c4 <= 0x0000c936)
+            set *(int *)0x110006c = 0xfff
+            set *(int *)0x1100070 = 0xfff
+            set *(int *)0x1100074 = 0xfff
+            set *(int *)0x1100078 = 0xfff
+        else
+        # 165M - 177M
+            set *(int *)0x110006c = 0xffff
+            set *(int *)0x1100070 = 0xffff
+            set *(int *)0x1100074 = 0xffff
+            set *(int *)0x1100078 = 0xffff
+        end
+    end
+
+    # close clock en & pingpang
+    if ($GX3110_MPW_DOT12_BOARD == 1)
+        set *(int *)0x01000028 = 0x00000000
+        set *(int *)0x0100002c = 0x00000000
+        set *(int *)0x01000014 = 0x00000000
+    end
+    if ($GX3110_NRE_DOT12_BOARD == 1)
+        set *(int *)0x01000028 = 0x00000000
+        set *(int *)0x0100002c = 0x00000000
+        set *(int *)0x01000014 = 0x00000000
+    end
+
+    if ($CLKEN_USB_OPEN == 1)
+        set *(int *)0x0050a024 |= ((1 << 20) | (1 << 21))
+
+        set *(int *)0x0050a038 = 0x00000000
+        set *(int *)0x0050a038 = 0xc1F07C1F
+        set *(int *)0x0050a03c = 0x00000000
+        set *(int *)0x0050a03c = 0xc1F07C1F
+
+        set *(int *)0x0050a170 |= ((1 << 1) | (1 << 2))
+    end
+
+    if ($CLKEN_NET_OPEN == 1)
+        set *(int *)0x0050a1b0 = 0x00000000
+        set *(int *)0x0050a138 = 0x0202AA80
+
+        set *(int *)0x20000030 = 0x00000401 
+        set *(int *)0x20000034 = 0x00000181
+        set *(int *)0x2000002c = 0x00000004
+    end
+    
+    if ($CHOISE_CLOSE_PINGPANG == 1)
+
+	set *(int *)0x01000028 = 0x00000000 
+	set *(int *)0x01000014 = 0x00000000
+	set *(int *)0x0100002c = 0x00000000
+    end
+
+    # reset sdram
+    set *(int *)0x0050A010 = 0x00400001
+    set *(int *)0x0050A014 = 0x00400001
+    
+    printf "\n"
+    printf "[PLL DTO        0x0050a0cc  : 0x%08lX]\n",*(int *)0x0050a0cc
+    printf "[CPU CLOCK      0x0050a0c0  : 0x%08lX]\n",*(int *)0x0050a0c0
+    printf "[CPU DIV        0x0050a024  : 0x%08lX]\n",*(int *)0x0050a024
+    printf "[DDR CLOCK      0x0050a0c4  : 0x%08lX]\n",*(int *)0x0050a0c4
+    printf "[DDR PHRASE     0x0050a150  : 0x%08lX]\n",*(int *)0x0050a150
+    printf "[DDR DELAY      0x01000000  : 0x%08lX]\n",*(int *)0x01000000
+    printf "[DDR SIZE       0x01000004  : 0x%08lX]\n",*(int *)0x01000004
+    printf "[SOURCE SELECT  0x0050a170  : 0x%08lX]\n",*(int *)0x0050a170
+    
+#printf "[SOURCE SELECT  0x0050a170  : 0x%08lX]\n",*(int *)0x01000028
+#printf "[SOURCE SELECT  0x0050a170  : 0x%08lX]\n",*(int *)0x01000014
+#printf "[SOURCE SELECT  0x0050a170  : 0x%08lX]\n",*(int *)0x0100002c
+
+    jtag_ddr_examine
+end
+document jtagstart
+    GDB DEBUG FROM JTAG START !!
+end
