@@ -19,8 +19,6 @@
 #include "gx3201/gx3201_gpio.h"
 #include "io.h"
 
-void gx_show_logo(void);
-int memsize_parse(unsigned long *p_act_size);
 void arch_init(void);
 void create_cmdline(const char *buf);
 void heap_add(void *startptr, unsigned int size);
@@ -31,7 +29,6 @@ int partition_init(int flag);
 void partition_printf_all(void);
 void gx_print_allregisters(void);
 int net_init(void);
-void gxota_entry(void);
 
 unsigned long dram_size = 0;
 
@@ -194,44 +191,54 @@ fail:
 	return -1;
 }
 
-static void gx_print_info(void)
-{
-	/* shows greetings */
-	printf("\nGxLoader " BOOTLOADER_VERSIONSTR " \n\n");
+struct loader_hooks {
+	void (*init)(void);
+	void (*exit)(void);
+	int (*pre_menu)(void);
+};
 
-	printf("cpu family\t: %s\n"     , CONFIG_ARCH);
-	printf("chip model\t: %s\n"     , CONFIG_CPU);
-	printf("board type\t: %s\n"     , CONFIG_BOARD);
-	printf("memory size\t: %lu MB\n", dram_size);
-	printf("Flash size\t: %u MB\n"  , gxflash_getsize() >> 20);
-	gx_print_allregisters();
-}
+struct loader_hooks g_loader_hooks;
 
-int entry(uint32_t ddr_size)
+void board_late_init(void);
+int board_check_upgrade(void);
+
+int entry(void)
 {
 	extern int __bss_start__, __bss_end__;
+	char map[3];
+	int type, i;
 
-	/* clears BSS section */
 	memset(&__bss_start__, 0, (uint32_t)&__bss_end__ - (uint32_t)&__bss_start__);
 
-	dram_size = (unsigned long)CONFIG_DDRSIZE;
-	memsize_parse(&dram_size);
-
 	loader_init();
+	board_late_init();
+	board_check_upgrade();
 
-	gx_print_info();
+	type = flash_get_type();
+	flash_get_device_map(map);
+
+	printf("\nGxLoader sdk_test (7c121b473a42c2abf512c7f0629a76abb14df0f9) 2020\xe5\xb9\xb4 12\xe6\x9c\x88 11\xe6\x97\xa5 \xe6\x98\x9f\xe6\x9c\x9f\xe4\xba\x94 17:27:47 CST \n\n");
+	printf("cpu family\t: %s\n", "CSKY");
+	printf("chip model\t: %s\n", "gx6605s");
+	printf("board type\t: %s\n", "generic");
+	printf("memory size\t: %lu MB\n", 64UL);
+
+	for (i = 0; i < 3; i++) {
+		if (map[i] != 1)
+			continue;
+		flash_switch_type(i);
+		printf("Flash type\t: %s\n", gxflash_get_name());
+		printf("Flash size\t: %u MB\n", gxflash_get_info(3) >> 20);
+	}
+	gx_print_allregisters();
+	flash_switch_type(type);
 
 	g_start_time = gxos_get_rtc_time_ms();
 
-#ifdef CONFIG_ENABLE_LOGO
-	gx_show_logo();
-#endif
+	if (g_loader_hooks.pre_menu)
+		g_loader_hooks.pre_menu();
 
-#ifdef CONFIG_ENABLE_OTA
-	gxota_entry(); // check ota update status
-#endif
 	bootmenu();
 
-	return 0;
+	while (1);
 }
-
