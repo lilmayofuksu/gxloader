@@ -20,6 +20,9 @@
 
 extern int network_up(int force);
 
+#define FLASH_UNLOCK_FAILED(line) (gxflash_write_protect_unlock() != 0 ? \
+	(printf("unlock error in file: %s func: %s line: %d\n", __FILE__, __func__, line), 1) : 0)
+
 #ifdef CONFIG_ENABLE_FULLFUNCTION
 extern char show_prompt;
 static const char *flashw_msg = "Specify address and data to be written\n";
@@ -754,7 +757,7 @@ void command_flash(int argc, const char **argv)
 		gxflash_write_protect_lock(addr);
 	}
 	else if (strcmp(argv[1], "unlock") == 0) {
-		gxflash_write_protect_unlock();
+		FLASH_UNLOCK_FAILED(1304);
 	}
 	else if (strcmp(argv[1], "badinfo") == 0) {
 		gxflash_badinfo();
@@ -811,6 +814,8 @@ void flash_writeb(int argc, const char **argv)
 
 	gxflash_readdata(addr, &indata, 1);
 	printf("%08x : %02x => ", addr, indata);
+	if (FLASH_UNLOCK_FAILED(1364))
+		return;
 	gxflash_pageprogram(addr, &data, 1);
 	gxflash_readdata(addr, &indata, 1);
 	printf("%02x\n", indata);
@@ -848,6 +853,8 @@ void flash_write(int argc, const char **argv)
 	len = atoi(argv[4]);
 
 	printf("Writing... ");
+	if (FLASH_UNLOCK_FAILED(1405))
+		return;
 	gxflash_pageprogram(to, (unsigned char *)from, len);
 	printf("done\n");
 }
