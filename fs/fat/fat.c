@@ -338,6 +338,32 @@ get_cluster(fsdata *mydata, __u32 clustnum, __u8 *buffer, unsigned long size)
  * into 'buffer'.
  * Return the number of bytes read or -1 on fatal errors.
  */
+char *fat_ls_buf;
+int fat_ls_size;
+int fat_ls_len;
+int fat_ls_save;
+
+#define FAT_LS_SAVE_FILE(name) do { \
+	if (fat_ls_save) { \
+		int len = strlen(name) + 1; \
+		if (fat_ls_len + len <= fat_ls_size) { \
+			memcpy(fat_ls_buf + fat_ls_len, name, len); \
+			fat_ls_len += len; \
+		} \
+	} \
+} while (0)
+
+#define FAT_LS_SAVE_DIR(name) do { \
+	if (fat_ls_save) { \
+		int len = strlen(name) + 2; \
+		if (fat_ls_len + len <= fat_ls_size) { \
+			memcpy(fat_ls_buf + fat_ls_len, name, len); \
+			memcpy(fat_ls_buf + fat_ls_len + len - 2, "/", 2); \
+			fat_ls_len += len; \
+		} \
+	} \
+} while (0)
+
 __u8 get_contents_vfatname_block[MAX_CLUSTSIZE]
 	__aligned(ARCH_DMA_MINALIGN);
 
@@ -656,10 +682,12 @@ static dir_entry *get_dentfromdir(fsdata *mydata, int startsect,
 									(long)FAT2CPU32(dentptr->size),
 									l_name,
 									dirc);
+								FAT_LS_SAVE_FILE(l_name);
 							} else {
 								printf("            %s%c\n",
 									l_name,
 									dirc);
+								FAT_LS_SAVE_DIR(l_name);
 							}
 						}
 						dentptr++;
@@ -712,9 +740,11 @@ static dir_entry *get_dentfromdir(fsdata *mydata, int startsect,
 						printf(" %8ld   %s%c\n",
 							(long)FAT2CPU32(dentptr->size),
 							s_name, dirc);
+						FAT_LS_SAVE_FILE(s_name);
 					} else {
 						printf("            %s%c\n",
 							s_name, dirc);
+						FAT_LS_SAVE_DIR(s_name);
 					}
 				}
 
@@ -827,7 +857,7 @@ __u8 do_fat_read_at_block[MAX_CLUSTSIZE]
 
 long
 do_fat_read_at(const char *filename, unsigned long pos, void *buffer,
-	       unsigned long maxsize, int dols)
+	       unsigned long maxsize, int dols, unsigned long *size)
 {
 	char fnamecopy[2048];
 	boot_sector bs;
@@ -997,10 +1027,12 @@ do_fat_read_at(const char *filename, unsigned long pos, void *buffer,
 									(long)FAT2CPU32(dentptr->size),
 									l_name,
 									dirc);
+								FAT_LS_SAVE_FILE(l_name);
 							} else {
 								printf("            %s%c\n",
 									l_name,
 									dirc);
+								FAT_LS_SAVE_DIR(l_name);
 							}
 						}
 						dentptr++;
@@ -1054,9 +1086,11 @@ do_fat_read_at(const char *filename, unsigned long pos, void *buffer,
 						printf(" %8ld   %s%c\n",
 							(long)FAT2CPU32(dentptr->size),
 							s_name, dirc);
+						FAT_LS_SAVE_FILE(s_name);
 					} else {
 						printf("            %s%c\n",
 							s_name, dirc);
+						FAT_LS_SAVE_DIR(s_name);
 					}
 				}
 				dentptr++;
@@ -1171,7 +1205,12 @@ rootdir_done:
 			subname = nextname;
 	}
 
-	ret = get_contents(mydata, dentptr, pos, buffer, maxsize);
+	if (size) {
+		*size = FAT2CPU32(dentptr->size);
+		ret = 0;
+	} else {
+		ret = get_contents(mydata, dentptr, pos, buffer, maxsize);
+	}
 	debug("Size: %d, got: %ld\n", FAT2CPU32(dentptr->size), ret);
 
 exit:
@@ -1182,7 +1221,7 @@ exit:
 long
 do_fat_read(const char *filename, void *buffer, unsigned long maxsize, int dols)
 {
-	return do_fat_read_at(filename, 0, buffer, maxsize, dols);
+	return do_fat_read_at(filename, 0, buffer, maxsize, dols, NULL);
 }
 
 int file_fat_detectfs(void)
@@ -1256,12 +1295,17 @@ long file_fat_read_at(const char *filename, unsigned long pos, void *buffer,
 		      unsigned long maxsize)
 {
 	printf("reading %s\n", filename);
-	return do_fat_read_at(filename, pos, buffer, maxsize, LS_NO);
+	return do_fat_read_at(filename, pos, buffer, maxsize, LS_NO, NULL);
 }
 
 long file_fat_read(const char *filename, void *buffer, unsigned long maxsize)
 {
 	return file_fat_read_at(filename, 0, buffer, maxsize);
+}
+
+long fat_size(const char *filename, unsigned long *size)
+{
+	return do_fat_read_at(filename, 0, NULL, 0, LS_NO, size);
 }
 
 int fat_read_file(const char *filename, void *buf, int offset, int len)
