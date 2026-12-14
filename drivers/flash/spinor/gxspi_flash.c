@@ -27,3 +27,146 @@ int gxspi_flash_otp_mode(struct gxspi_flash *flash, int enable)
 
 	return 0;
 }
+
+int gxspi_flash_calc_range(struct gxspi_flash *flash, u32 *len)
+{
+	struct gxspi_protect_table *pt;
+	struct gxspi_protect_range r;
+	struct spi_device *spi;
+	u32 jedec;
+	u8 sr[2];
+	u8 cmd[2];
+	u32 i;
+
+	*len = 0;
+	sr[0] = 0;
+	sr[1] = 0;
+	spi = flash->spi;
+
+	if (!flash->info->protect || !flash->info->protect->range)
+		goto err;
+
+	spi_nor_wait_till_ready(spi);
+
+	jedec = flash->info->jedec_id;
+	switch (jedec >> 16) {
+	case 0x1c:
+	case 0x20:
+	case 0x7f:
+	case 0x8c:
+		sr[0] = spi_nor_read_sr(spi);
+		if (jedec == 0x1c6017 || jedec == 0x1c6018 || jedec == 0x1c7016 || jedec == 0x1c7017
+		    || jedec == 0x207017 || jedec == 0x207018) {
+			gxspi_flash_otp_mode(flash, 1);
+			sr[1] = spi_nor_read_sr(spi);
+			gxspi_flash_otp_mode(flash, 0);
+		} else if (jedec == 0x204015 || jedec == 0x204016 || jedec == 0x204018) {
+			sr[1] = spi_nor_read_sr2(spi);
+		} else if (jedec == 0x206017 || jedec == 0x206018) {
+			spi_nor_read_fr(spi, &sr[1]);
+		}
+		break;
+	case 0x01:
+	case 0x0b:
+	case 0x5e:
+	case 0x68:
+	case 0x85:
+	case 0xa1:
+	case 0xba:
+	case 0xc8:
+	case 0xe0:
+	case 0xef:
+	case 0xf8:
+		sr[0] = spi_nor_read_sr(spi);
+		sr[1] = spi_nor_read_sr2(spi);
+		break;
+	case 0x9d:
+		sr[0] = spi_nor_read_sr(spi);
+		pt = flash->info->protect;
+		if (pt->count > 0 && pt->range[0].sr2_mask) {
+			cmd[0] = 0x48;
+			write_enable(spi);
+			spi_write_then_read(spi, cmd, 1, &sr[1], 1);
+		}
+		break;
+	case 0xc2:
+		sr[0] = spi_nor_read_sr(spi);
+		pt = flash->info->protect;
+		if (pt->count > 0 && pt->range[0].sr2_mask)
+			sr[1] = spi_nor_read_cr(spi);
+		break;
+	default:
+		printf("gxspi_flash_calc_range switch default, please check.\n");
+		break;
+	}
+
+	pt = flash->info->protect;
+	for (i = 0; i < pt->count; i++) {
+		r = pt->range[i];
+		if ((sr[0] & r.sr1_mask) == r.sr1_val && (sr[1] & r.sr2_mask) == r.sr2_val) {
+			*len = r.len;
+			return r.len == -1 ? -1 : 0;
+		}
+	}
+
+err:
+	*len = -1;
+	return -1;
+}
+
+static inline void gxspi_flash_otp_erase_one(struct gxspi_flash *flash, struct spi_device *spi,
+		u8 opcode, u32 addr)
+{
+	flash->command[0] = opcode;
+	spi_nor_wait_till_ready(spi);
+	write_enable(spi);
+	gxspi_flash_otp_mode(flash, 1);
+	spi_nor_addr2cmd(flash, addr, flash->command);
+	spi_write(spi, flash->command, flash->addr_width + 1);
+	spi_nor_wait_till_ready(spi);
+	gxspi_flash_otp_mode(flash, 0);
+}
+
+int gxspi_flash_otp_erase(struct gxspi_flash *flash)
+{
+	struct spi_device *spi = flash->spi;
+	struct gxspi_otp_info *otp = flash->info->otp;
+	u32 start, size, flags;
+	int id;
+
+	if (otp == NULL)
+		return -1;
+
+	flags = otp->flags;
+	start = otp->start;
+	size = otp->region_size;
+
+	id = flash->info->jedec_id;
+	switch (id >> 16) {
+	case 0x1c:
+	case 0x20:
+		if (id == 0x204015 || id == 0x204016 || id == 0x204018)
+			goto erase_44;
+		if (id == 0x206017 || id == 0x206018)
+			goto erase_64;
+		gxspi_flash_otp_erase_one(flash, spi, 0x20, (flags & 7) * size + start);
+		return 0;
+	case 0x0b:
+	case 0x5e:
+	case 0x68:
+	case 0x85:
+	case 0xa1:
+	case 0xc8:
+	case 0xe0:
+	case 0xef:
+erase_44:
+		gxspi_flash_otp_erase_one(flash, spi, 0x44, (flags & 7) * size + start);
+		return 0;
+	case 0x9d:
+erase_64:
+		gxspi_flash_otp_erase_one(flash, spi, 0x64, (flags & 7) * size + start);
+		return 0;
+	default:
+		return -1;
+	}
+}
