@@ -107,6 +107,7 @@ endif
 COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/sflash.o   \
 	drivers/flash/spinor/sflash-gx.o
 COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/gxspi_flash.o
+drivers/flash/spinor/gxspi_flash.o: CFLAGS := $(subst -Os,-O2,$(CFLAGS))
 
 COBJS-$(ENABLE_SPINAND) += drivers/flash/spinand/spinand_lld.o \
 	drivers/flash/spinand/spinand_mtd.o
