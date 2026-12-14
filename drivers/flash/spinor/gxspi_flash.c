@@ -119,16 +119,17 @@ int spi_nor_write_protect_lock(struct gxspi_flash *flash, u32 protect_len)
 	struct gxspi_protect_table *pt;
 	struct gxspi_protect_range *range;
 	struct spi_device *spi;
-	u8 v1 = 0, m1 = 0, v2 = 0, m2 = 0;
+	u8 v1 = 0, v2 = 0, m1 = 0, m2 = 0;
 	u8 sr[2] = { 0, 0 };
 	u8 fr[3] = { 0 };
-	u32 jedec, len;
-	int count, ret, i;
+	u32 jedec, len, size, i;
+	int count, ret;
 
 	spi = flash->spi;
 	jedec = flash->info->jedec_id;
+	size = flash->size;
 
-	if (protect_len > flash->size) {
+	if (protect_len > size) {
 		printf("ERROR: protect_len > flashsize\n");
 		return -1;
 	}
@@ -154,7 +155,7 @@ int spi_nor_write_protect_lock(struct gxspi_flash *flash, u32 protect_len)
 		}
 	} else if ((u8)range[0].addr == 2) {
 		printf("warning: this flash write protect only support top, please confirm!\n");
-		for (i = 0; i < count && protect_len > flash->size - range[i].len; i++) {
+		for (i = 0; i < count && protect_len >= size + 1 - range[i].len; i++) {
 			v1 = range[i].sr1_val;
 			v2 = range[i].sr2_val;
 			m1 = range[i].sr1_mask;
@@ -264,7 +265,7 @@ int spi_nor_write_protect_lock(struct gxspi_flash *flash, u32 protect_len)
 	ret = gxspi_flash_calc_range(flash, &len);
 	if (ret == -1) {
 		printf("get protect status error: [%s : %d] !\n", __func__, 1126);
-		return ret;
+		return -1;
 	}
 
 	printf("protect len: 0x%x\n", len);
