@@ -65,6 +65,39 @@ void command_cmdline(int argc, const char **argv)
 		printf("ex. type 'cmdline show' to show cmdline.\n");
 }
 
+COMMAND(md, command_md, "<hexaddr> [count] -- memory display, 32-bit words");
+void command_md(int argc, const char **argv)
+{
+	unsigned int addr, i, n = 1;
+	if (argc < 2) {
+		printf("usage: md <hexaddr> [count]\n");
+		return;
+	}
+	addr = (unsigned int)simple_strtoull(argv[1], NULL, 16) & ~3u;
+	if (argc >= 3)
+		n = (unsigned int)simple_strtoull(argv[2], NULL, 16);
+	for (i = 0; i < n; i++) {
+		if ((i & 3) == 0)
+			printf("\n%08x:", addr + i * 4);
+		printf(" %08x", *(volatile unsigned int *)(addr + i * 4));
+	}
+	printf("\n");
+}
+
+COMMAND(mw, command_mw, "<hexaddr> <hexval> -- memory write, 32-bit word");
+void command_mw(int argc, const char **argv)
+{
+	unsigned int addr, val;
+	if (argc < 3) {
+		printf("usage: mw <hexaddr> <hexval>\n");
+		return;
+	}
+	addr = (unsigned int)simple_strtoull(argv[1], NULL, 16) & ~3u;
+	val = (unsigned int)simple_strtoull(argv[2], NULL, 16);
+	*(volatile unsigned int *)addr = val;
+	printf("wrote [%08x] = %08x\n", addr, val);
+}
+
 COMMAND(time, command_time, "<get_us | get_ms > <delay ms> -- get system run time or test delay func");
 void command_time(int argc, const char **argv)
 {

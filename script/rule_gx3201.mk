@@ -79,6 +79,7 @@ COBJS-$(ENABLE_DMA)  += drivers/dma/dma.o drivers/rtc/rtc.o
 COBJS-y += board/$(CONFIG_CPU)/$(CONFIG_CPU)_api.o              \
 	board/$(CONFIG_CPU)/board-$(BOARD)/board-init.o                \
 	board/$(CONFIG_CPU)/board-$(BOARD)/board-common.o                \
+	board/$(CONFIG_CPU)/board-$(BOARD)/gx_hdmi_tx.o                \
 	drivers/flash/flash.o  bootmenu.o
 
 COBJS-$(ENABLE_LOGO) += drivers/jpeg/gx3201_jpeg.o
