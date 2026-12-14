@@ -32,6 +32,3 @@ int __attribute__((weak)) gxflash_otp_set_region(int region) { return -1; }
 int __attribute__((weak)) gx_otp_read(unsigned int addr, unsigned int len, unsigned char *buf) { return -1; }
 int __attribute__((weak)) gx_otp_write(unsigned int addr, unsigned int len, unsigned char *buf) { return -1; }
 
-int __attribute__((weak)) print_partition_extended(block_dev_desc_t *dev_desc, int ext_part_sector, int relative) { return 0; }
-int __attribute__((weak)) fat_size(const char *filename, unsigned int *size) { return -1; }
-int __attribute__((weak)) file_fat_write(const char *filename, void *buffer, unsigned long maxsize) { return -1; }

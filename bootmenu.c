@@ -38,8 +38,6 @@ extern int gx_otp_write(unsigned int addr, unsigned int len, unsigned char *buf)
 extern unsigned char *hexstr_to_bin(const char *str, int *len);
 extern unsigned long long simple_strtoull(const char *cp, char **endp, unsigned int base);
 extern void doboot(int argc, const char **argv);
-extern int print_partition_extended(block_dev_desc_t *dev_desc, int ext_part_sector, int relative);
-extern int fat_size(const char *filename, unsigned int *size);
 extern void print_part_dos(block_dev_desc_t *dev_desc);
 
 #define FLASH_UNLOCK_OR_RETURN(line) \
@@ -1574,9 +1572,9 @@ static unsigned int usb_dtb_len;
 static char *usb_dtb_buf;
 static block_dev_desc_t *stor_dev;
 
-static int usb_cmd_init(const char *filename, unsigned int *size)
+static int usb_cmd_init(const char *filename, unsigned long *size)
 {
-	unsigned int fsize = 0;
+	unsigned long fsize = 0;
 	int parts, i;
 
 	if (au_usb_stor_curr_dev == -1) {
@@ -1598,7 +1596,7 @@ static int usb_cmd_init(const char *filename, unsigned int *size)
 			printf("uknown device type\n");
 			return -1;
 		}
-		parts = print_partition_extended(stor_dev, 0, 0);
+		parts = get_partition_num_dos(stor_dev, 0, 0);
 		printf("Find  %d parts\n", parts);
 		print_part_dos(stor_dev);
 	} else
@@ -1636,8 +1634,9 @@ static void usb_cmd_stop(void)
 COMMAND(usbdump, command_usbdump, "<partition name|flash addr> <file name> <dump size> -- dump according usb. ");
 void command_usbdump(int argc, const char **argv)
 {
-	unsigned long actwrite = 0;
-	unsigned int len, size;
+	loff_t actwrite = 0;
+	unsigned long size;
+	unsigned int len;
 	char *buf;
 
 	if (argc < 2) {
@@ -1654,19 +1653,23 @@ void command_usbdump(int argc, const char **argv)
 
 	flash_dump(&argv[1], buf, len);
 	usb_cmd_init(NULL, &size);
-	if (file_fat_write(argv[3], buf, len) == -1)
+	if (file_fat_write(argv[3], buf, 0, len, &actwrite) == -1)
 		printf("error: file fat write return -1,file(%s) len(%d) actwrite(%d).\n", argv[2], len, actwrite);
 	else
 		printf("actually write file(%s) length 0x%x.\n", argv[2], len);
-	free(buf);
+	goto out;
 stop:
 	usb_cmd_stop();
+	return;
+out:
+	free(buf);
+	goto stop;
 }
 
 COMMAND(usbdown, command_usbdown, "<partition name|flash addr> <file name> [yaffs|wholebin] -- download according usb. ");
 void command_usbdown(int argc, const char **argv)
 {
-	unsigned int size = 0;
+	unsigned long size = 0;
 	char *buf, *tmp;
 
 	if (argc < 3) {
