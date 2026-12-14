@@ -207,14 +207,12 @@ int spi_nor_scan(struct gxspi_flash *flash)
 		if (spi_nor_ids[i].jedec_id != jedec)
 			continue;
 
-		if (!spi_nor_ids[i].match)
-			ret = 0;
-		else {
+		ret = 0;
+		if (spi_nor_ids[i].match)
 			ret = spi_nor_ids[i].match(flash->spi, spi_nor_ids[i].jedec_id,
 						   spi_nor_ids[i].markid);
-			if (ret == -1)
-				continue;
-		}
+		if (ret == -1)
+			continue;
 
 		flash->size = spi_nor_ids[i].size;
 		flash->info = &spi_nor_ids[i];
@@ -225,10 +223,10 @@ int spi_nor_scan(struct gxspi_flash *flash)
 			aw = 3;
 		flash->addr_width = aw;
 
-		if (flash->info->protect && flash->info->protect->range)
-			flash->protect = 1;
-		else
+		if (!flash->info->protect || !flash->info->protect->range)
 			flash->protect = 0;
+		else
+			flash->protect = 1;
 
 		if (!ret)
 			flash->match = 1;

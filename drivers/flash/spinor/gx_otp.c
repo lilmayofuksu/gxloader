@@ -6,7 +6,7 @@ extern void gx_reg_write(unsigned int addr, unsigned int val, unsigned int mask)
 int gx_otp_read(unsigned int addr, int len, unsigned char *buf)
 {
 	int i;
-	unsigned int a, off, base;
+	unsigned int a, base, off, mm;
 
 	gx_reg_write(0xa0f80004, gx_reg_read(0xa0f80004, 0xffff) | 0x1, 0xffff);
 	while (!(gx_reg_read(0xa0f80008, 0xffff) & (1 << 10)))
@@ -14,15 +14,22 @@ int gx_otp_read(unsigned int addr, int len, unsigned char *buf)
 
 	for (i = 0; i < len; i++, buf++) {
 		a = (addr + i) & 0x7ff;
+		mm = 1;
 		if (a >= 0x148 && a <= 0x14f) {
-			off = 0x148;
 			base = 0xa030a560;
+			off = 0x148;
 		} else if (a >= 0x150 && a <= 0x15b) {
-			off = 0x150;
 			base = 0xa030a190;
+			off = 0x150;
 		} else if (a == 0) {
-			off = 0;
 			base = 0xa030a574;
+			off = 0;
+		} else {
+			mm = 0;
+		}
+		if (mm) {
+			a -= off;
+			*buf = *(unsigned int *)(base + (a & ~3)) >> ((a & 3) * 8);
 		} else {
 			a <<= 3;
 			while (gx_reg_read(0xa0f80008, 0xffff) & (1 << 8))
@@ -34,10 +41,7 @@ int gx_otp_read(unsigned int addr, int len, unsigned char *buf)
 				;
 			*buf = gx_reg_read(0xa0f80008, 0xffff);
 			gx_reg_write(0xa0f80000, 0, 0xffff);
-			continue;
 		}
-		a -= off;
-		*buf = *(volatile unsigned int *)(base + (a & ~3)) >> ((a & 3) * 8);
 	}
 
 	gx_reg_write(0xa0f80000, 0, 0xffff);
@@ -73,8 +77,14 @@ int gx_otp_write(unsigned int addr, int len, unsigned char *buf)
 		udelay(64);
 	}
 
-	*(volatile unsigned int *)0xa030a13c = (*(volatile unsigned int *)0xa030a13c & ~(1 << 20)) | (otp_save_13c << 20);
-	*(volatile unsigned int *)0xa030a140 = (*(volatile unsigned int *)0xa030a140 & ~(1 << 11)) | (otp_save_140 << 11);
+	v = *(volatile unsigned int *)0xa030a13c;
+	v &= ~(1 << 20);
+	v |= otp_save_13c << 20;
+	*(volatile unsigned int *)0xa030a13c = v;
+	v = *(volatile unsigned int *)0xa030a140;
+	v &= ~(1 << 11);
+	v |= otp_save_140 << 11;
+	*(volatile unsigned int *)0xa030a140 = v;
 
 	gx_reg_write(0xa0f80000, 0, 0xffff);
 
