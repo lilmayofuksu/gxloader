@@ -114,6 +114,163 @@ err:
 	return -1;
 }
 
+int spi_nor_write_protect_lock(struct gxspi_flash *flash, u32 protect_len)
+{
+	struct gxspi_protect_table *pt;
+	struct gxspi_protect_range *range;
+	struct spi_device *spi;
+	u8 v1 = 0, m1 = 0, v2 = 0, m2 = 0;
+	u8 sr[2] = { 0, 0 };
+	u8 fr[3] = { 0 };
+	u32 jedec, len;
+	int count, ret, i;
+
+	spi = flash->spi;
+	jedec = flash->info->jedec_id;
+
+	if (protect_len > flash->size) {
+		printf("ERROR: protect_len > flashsize\n");
+		return -1;
+	}
+
+	pt = flash->info->protect;
+	if (pt == NULL || pt->range == NULL) {
+		if (protect_len == 0)
+			return 0;
+		return -1;
+	}
+
+	spi_nor_wait_till_ready(spi);
+
+	pt = flash->info->protect;
+	range = pt->range;
+	count = pt->count;
+	if ((u8)range[0].addr == 1) {
+		for (i = 0; i < count && protect_len >= range[i].len; i++) {
+			v1 = range[i].sr1_val;
+			v2 = range[i].sr2_val;
+			m1 = range[i].sr1_mask;
+			m2 = range[i].sr2_mask;
+		}
+	} else if ((u8)range[0].addr == 2) {
+		printf("warning: this flash write protect only support top, please confirm!\n");
+		for (i = 0; i < count && protect_len > flash->size - range[i].len; i++) {
+			v1 = range[i].sr1_val;
+			v2 = range[i].sr2_val;
+			m1 = range[i].sr1_mask;
+			m2 = range[i].sr2_mask;
+		}
+	} else {
+		return -1;
+	}
+
+	switch (jedec >> 16) {
+	case 0x1c:
+	case 0x20:
+	case 0x7f:
+	case 0x8c:
+		if (jedec == 0x207018) {
+			gxspi_flash_otp_mode(flash, 1);
+			sr[1] = spi_nor_read_sr(spi);
+			gxspi_flash_otp_mode(flash, 0);
+			if (sr[1] & 0x08) {
+				printf("ERROR: xm25qh128a BT(OTP) bit was set\n");
+				return -1;
+			}
+		}
+		sr[0] = (spi_nor_read_sr(spi) & ~m1) | v1;
+		spi_nor_write_sr(spi, sr, 1, 1);
+		spi_nor_wait_till_ready(spi);
+		if (jedec == 0x1c6017 || jedec == 0x1c6018 || jedec == 0x1c7016 || jedec == 0x1c7017
+		    || jedec == 0x207017 || jedec == 0x207018) {
+			gxspi_flash_otp_mode(flash, 1);
+			sr[1] = (spi_nor_read_sr(spi) & ~m2) | v2;
+			spi_nor_write_sr(spi, &sr[1], 1, 1);
+			gxspi_flash_otp_mode(flash, 0);
+		} else {
+			sr[1] = (spi_nor_read_sr2(spi) & ~m2) | v2;
+			if (jedec == 0x204015 || jedec == 0x204016 || jedec == 0x204018)
+				spi_nor_write_sr(spi, &sr[1], 1, 2);
+			else if (jedec == 0x206017 || jedec == 0x206018)
+				spi_nor_write_fr(spi, sr[1]);
+		}
+		break;
+	case 0x01:
+	case 0x0b:
+	case 0xba:
+	case 0xe0:
+		sr[0] = (spi_nor_read_sr(spi) & ~m1) | v1;
+		sr[1] = (spi_nor_read_sr2(spi) & ~m2) | v2;
+		spi_nor_write_sr(spi, sr, 2, 1);
+		break;
+	case 0x5e:
+	case 0x68:
+	case 0x85:
+	case 0xa1:
+	case 0xef:
+		if (m1) {
+			sr[0] = (spi_nor_read_sr(spi) & ~m1) | v1;
+			spi_nor_write_sr(spi, sr, 1, 1);
+			spi_nor_wait_till_ready(spi);
+		}
+		if (m2) {
+			sr[1] = (spi_nor_read_sr2(spi) & ~m2) | v2;
+			spi_nor_wait_till_ready(spi);
+			spi_nor_write_sr(spi, &sr[1], 1, 2);
+		}
+		break;
+	case 0x9d:
+		sr[0] = (spi_nor_read_sr(spi) & ~m1) | v1;
+		spi_nor_write_sr(spi, sr, 1, 1);
+		spi_nor_wait_till_ready(spi);
+		if (m2) {
+			fr[0] = 0x48;
+			fr[2] = 0x42;
+			write_enable(spi);
+			spi_write_then_read(spi, &fr[0], 1, &fr[1], 1);
+			fr[1] = (fr[1] & ~m2) | v2;
+			spi_write(spi, fr, 2);
+		}
+		break;
+	case 0xc2:
+		sr[0] = (spi_nor_read_sr(spi) & ~m1) | v1;
+		if (m2) {
+			sr[1] = (spi_nor_read_cr(spi) & ~m2) | v2;
+			spi_nor_write_sr(spi, sr, 2, 1);
+		} else {
+			spi_nor_write_sr(spi, sr, 1, 1);
+		}
+		break;
+	case 0xc8:
+		sr[0] = (spi_nor_read_sr(spi) & ~m1) | v1;
+		sr[1] = (spi_nor_read_sr2(spi) & ~m2) | v2;
+		spi_nor_write_sr(spi, sr, 1, 1);
+		spi_nor_wait_till_ready(spi);
+		spi_nor_write_sr(spi, sr, 2, 1);
+		spi_nor_wait_till_ready(spi);
+		spi_nor_write_sr(spi, &sr[1], 1, 2);
+		break;
+	case 0xf8:
+		sr[0] = (spi_nor_read_sr(spi) & ~m1) | v1;
+		sr[1] = (spi_nor_read_sr2(spi) & ~m2) | v2;
+		spi_nor_write_sr(spi, &sr[1], 1, 1);
+		break;
+	default:
+		printf("sflash_lock switch default, please check.\n");
+		break;
+	}
+
+	spi_nor_wait_till_ready(spi);
+	ret = gxspi_flash_calc_range(flash, &len);
+	if (ret == -1) {
+		printf("get protect status error: [%s : %d] !\n", __func__, 1126);
+		return ret;
+	}
+
+	printf("protect len: 0x%x\n", len);
+	return 0;
+}
+
 static inline void gxspi_flash_otp_erase_one(struct gxspi_flash *flash, struct spi_device *spi,
 		u8 opcode, u32 addr)
 {
