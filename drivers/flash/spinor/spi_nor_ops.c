@@ -193,7 +193,7 @@ int spi_nor_erase(struct gxspi_flash *flash, u32 addr, u32 len)
 		return -22;
 
 	end = addr + len;
-	addr &= ~0xffff;
+	addr = addr / 0x10000 * 0x10000;
 	if (end > flash->size)
 		end = flash->size;
 	len = end - addr;
