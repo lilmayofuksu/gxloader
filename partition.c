@@ -377,8 +377,8 @@ static int flash_partition_init(struct partition_search *search)
 	struct partition_table tmp_table;
 	uint32_t magic;
 	struct partition_table *tbl = flash_entry[flash_get_type()];
-	uint32_t offset, step;
-	int flash_size, table_search_end;
+	uint32_t offset, table_search_end, step;
+	int flash_size;
 
 	if (search && search->start && search->end >= search->start) {
 		offset = search->start;
