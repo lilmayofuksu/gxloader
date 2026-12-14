@@ -128,7 +128,7 @@ unsigned char *page_malloc(unsigned long size)
 
     node = malloc_basic(ssize);
     if(node == NULL){
-        return NULL;
+        return node;
     }
 
     tmp = node + sizeof(void *);

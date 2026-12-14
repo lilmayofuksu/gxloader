@@ -58,6 +58,7 @@
  */
 
 #define MEM_FRAG_AVOIDANCE
+#define QM_JOIN_FREE
 
 /* computes hash number for big buckets*/
 static __attribute__((noinline)) unsigned long big_hash_idx(unsigned long s)
