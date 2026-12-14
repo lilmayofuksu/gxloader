@@ -1343,18 +1343,19 @@ void flash_erase(int argc, const char **argv)
 		return;
 	}
 
-	if (strcmp(argv[2], "nospread") != 0) {
-		addr = atoi(argv[2]);
-		len = atoi(argv[3]);
-		nospread = 0;
-	} else {
-		if (argc <= 4) {
-			printf("parameters not enough.\n");
-			return;
-		}
+	nospread = 0;
+	if (strcmp(argv[2], "nospread") == 0)
+		nospread = 1;
+	if (nospread && argc <= 4) {
+		printf("parameters not enough.\n");
+		return;
+	}
+	if (nospread) {
 		addr = atoi(argv[3]);
 		len = atoi(argv[4]);
-		nospread = 1;
+	} else {
+		addr = atoi(argv[2]);
+		len = atoi(argv[3]);
 	}
 
 	gxflash_calcblockrange(addr, len, &start, &end);
