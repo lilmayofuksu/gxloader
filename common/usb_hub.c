@@ -219,6 +219,7 @@ void usb_hub_port_connect_change(struct usb_device *dev, int port)
 	struct usb_device *usb;
 	ALLOC_CACHE_ALIGN_BUFFER(struct usb_port_status, portsts, 1);
 	unsigned short portstatus;
+	unsigned int tries = 0;
 
 	/* Check status */
 	if (usb_get_port_status(dev, port + 1, portsts) < 0) {
@@ -243,36 +244,43 @@ void usb_hub_port_connect_change(struct usb_device *dev, int port)
 		if (!(portstatus & USB_PORT_STAT_CONNECTION))
 			return;
 	}
-	mdelay(200);
+	for (;;) {
+		tries++;
+		if (hub_port_reset(dev, port, &portstatus) < 0) {
+			printf("cannot reset port %i!?\n", port + 1);
+			if (tries <= MAX_TRIES)
+				continue;
+			return;
+		}
 
-	/* Reset the port */
-	if (hub_port_reset(dev, port, &portstatus) < 0) {
-		printf("cannot reset port %i!?\n", port + 1);
-		return;
-	}
+		/* Allocate a new device struct for it */
+		usb = usb_alloc_new_device(dev->controller);
 
-	mdelay(200);
+		if (portstatus & USB_PORT_STAT_HIGH_SPEED)
+			usb->speed = USB_SPEED_HIGH;
+		else if (portstatus & USB_PORT_STAT_LOW_SPEED)
+			usb->speed = USB_SPEED_LOW;
+		else
+			usb->speed = USB_SPEED_FULL;
 
-	/* Allocate a new device struct for it */
-	usb = usb_alloc_new_device(dev->controller);
+		dev->children[port] = usb;
+		usb->parent = dev;
+		usb->portnr = port + 1;
+		/* Run it through the hoops (find a driver, etc) */
+		if (usb_new_device(usb) == 0)
+			return;
 
-	if (portstatus & USB_PORT_STAT_HIGH_SPEED)
-		usb->speed = USB_SPEED_HIGH;
-	else if (portstatus & USB_PORT_STAT_LOW_SPEED)
-		usb->speed = USB_SPEED_LOW;
-	else
-		usb->speed = USB_SPEED_FULL;
-
-	dev->children[port] = usb;
-	usb->parent = dev;
-	usb->portnr = port + 1;
-	/* Run it through the hoops (find a driver, etc) */
-	if (usb_new_device(usb)) {
-		/* Woops, disable the port */
+		if (tries > MAX_TRIES) {
+			/* Woops, disable the port */
+			usb_free_device();
+			dev->children[port] = NULL;
+			USB_HUB_PRINTF("hub: disabling port %d\n", port + 1);
+			usb_clear_port_feature(dev, port + 1,
+					       USB_PORT_FEAT_ENABLE);
+			return;
+		}
 		usb_free_device();
 		dev->children[port] = NULL;
-		USB_HUB_PRINTF("hub: disabling port %d\n", port + 1);
-		usb_clear_port_feature(dev, port + 1, USB_PORT_FEAT_ENABLE);
 	}
 }
 
