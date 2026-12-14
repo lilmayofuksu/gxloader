@@ -329,6 +329,122 @@ erase_64:
 	}
 }
 
+int gxspi_flash_otp_write(struct gxspi_flash *flash, u32 offset, const u8 *buf, u32 len)
+{
+	struct spi_device *spi = flash->spi;
+	struct gxspi_otp_info *otp = flash->info->otp;
+	u32 page_offset, page_size, addr, flags;
+	struct spi_transfer t[2];
+	struct spi_message m;
+	u32 retlen = 0;
+	u8 opcode;
+	int id;
+
+	if (otp == NULL)
+		return -1;
+
+	flags = otp->flags;
+	if (!len)
+		return 0;
+
+	if (offset + len > otp->total_size)
+		return -22;
+
+	addr = otp->start;
+	page_size = otp->region_size;
+
+	id = flash->info->jedec_id;
+	switch (id >> 16) {
+	case 0x1c:
+	case 0x20:
+	case 0xc2:
+	case 0xf8:
+		if (id == 0x204015 || id == 0x204016 || id == 0x204018)
+			opcode = 0x42;
+		else if (id == 0x206017 || id == 0x206018)
+			opcode = 0x62;
+		else
+			opcode = 0x02;
+		break;
+	case 0x0b:
+	case 0x5e:
+	case 0x68:
+	case 0x85:
+	case 0xa1:
+	case 0xc8:
+	case 0xe0:
+	case 0xef:
+		opcode = 0x42;
+		break;
+	case 0x7f:
+		opcode = 0xb1;
+		break;
+	case 0x9d:
+		opcode = 0x62;
+		break;
+	default:
+		return -1;
+	}
+
+	addr = (flags & 7) * page_size + addr + offset;
+
+	spi_message_init(&m);
+	memset(t, 0, sizeof t);
+
+	t[0].tx_buf = flash->command;
+	t[0].len = flash->addr_width + 1;
+	spi_message_add_tail(&t[0], &m);
+
+	t[1].tx_buf = buf;
+	spi_message_add_tail(&t[1], &m);
+
+	spi_nor_wait_till_ready(spi);
+	gxspi_flash_otp_mode(flash, 1);
+	write_enable(spi);
+
+	flash->command[0] = opcode;
+	spi_nor_addr2cmd(flash, addr, flash->command);
+
+	page_offset = addr & (256 - 1);
+
+	if (page_offset + len <= 256) {
+		t[1].len = len;
+		spi_sync(spi, &m);
+		retlen = m.actual_length - m25p_cmdsz(flash);
+	} else {
+		u32 i;
+
+		page_size = 256 - page_offset;
+		t[1].len = page_size;
+		spi_sync(spi, &m);
+		retlen = m.actual_length - m25p_cmdsz(flash);
+
+		for (i = page_size; i < len; i += page_size) {
+			page_size = len - i;
+			if (page_size > 256)
+				page_size = 256;
+
+			spi_nor_addr2cmd(flash, addr + i, flash->command);
+
+			t[1].tx_buf = buf + i;
+			t[1].len = page_size;
+
+			spi_nor_wait_till_ready(spi);
+			write_enable(spi);
+
+			spi_sync(spi, &m);
+
+			if (retlen)
+				retlen += m.actual_length - m25p_cmdsz(flash);
+		}
+	}
+
+	spi_nor_wait_till_ready(spi);
+	gxspi_flash_otp_mode(flash, 0);
+
+	return retlen;
+}
+
 int gxspi_flash_otp_get_region_num(struct gxspi_flash *flash, u32 *num)
 {
 	struct gxspi_otp_info *otp = flash->info->otp;
