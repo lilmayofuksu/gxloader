@@ -48,7 +48,7 @@
 #endif
 
 /* if the size < ecos.bin size, inflate() will return -5 */
-#define CONFIG_FILE_MAX_SIZE    0x1000000
+#define CONFIG_FILE_MAX_SIZE    0xC00000
 
 /* arm stack area: 0xc0800000~0xc0a00000 */
 /* ck  stack area: 0x80800000~0x80a00000 */

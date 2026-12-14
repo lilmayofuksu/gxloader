@@ -12,12 +12,17 @@ struct part_info {
 };
 
 struct kernel_loader {
-	/* Return true if there is a kernel contained at src */
-	int (* check_magic)(struct part_info *part);
+	/* Bytes of image header check_magic needs to see */
+	int (* header_size)(void);
 
-	/* load the kernel from the partition part to dst, return the number
-	 * of bytes copied if successful, zero if not */
-	u32 (* load_kernel)(struct part_info *part, const char *kernel_filename);
+	/* Return 0 if buf starts with this image type, -1 if not */
+	int (* check_magic)(void *buf);
+
+	/* Bytes to read for load_kernel, 0 for the whole partition */
+	int (* image_size)(void);
+
+	/* Unpack the image in buf to *dest, return 0 on failure */
+	int (* load_kernel)(unsigned long *dest, void *buf, const char *kernel_filename);
 
 	/* A brief description of the module (ie, "cramfs") */
 	char *name;
