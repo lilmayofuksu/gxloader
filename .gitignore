@@ -1,0 +1,7 @@
+loader.elf
+verify.elf
+build.log
+build-verify.log
+output/
+*.o
+include/config.h
