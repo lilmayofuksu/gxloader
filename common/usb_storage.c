@@ -169,7 +169,7 @@ struct us_data {
  * enough free heap space left, but the SCSI READ(10) and WRITE(10) commands are
  * limited to 65535 blocks.
  */
-#define USB_MAX_XFER_BLK	65535
+#define USB_MAX_XFER_BLK	64
 #else
 #define USB_MAX_XFER_BLK	20
 #endif
@@ -199,11 +199,6 @@ block_dev_desc_t *usb_stor_get_dev(int index)
 	return (index < usb_max_devs) ? &usb_dev_desc[index] : NULL;
 }
 #endif
-
-static void usb_show_progress(void)
-{
-	debug(".");
-}
 
 /*******************************************************************************
  * show info on storage devices; 'usb start/init' must be invoked earlier
@@ -1116,8 +1111,6 @@ unsigned long usb_stor_read(int device, unsigned long blknr,
 		else
 			smallblks = (unsigned short) blks;
 retry_it:
-		if (smallblks == USB_MAX_XFER_BLK)
-			usb_show_progress();
 		srb->datalen = usb_dev_desc[device].blksz * smallblks;
 		srb->pdata = (unsigned char *)buf_addr;
 		if (usb_read_10(srb, ss, start, smallblks)) {
@@ -1192,8 +1185,6 @@ unsigned long usb_stor_write(int device, unsigned long blknr,
 		else
 			smallblks = (unsigned short) blks;
 retry_it:
-		if (smallblks == USB_MAX_XFER_BLK)
-			usb_show_progress();
 		srb->datalen = usb_dev_desc[device].blksz * smallblks;
 		srb->pdata = (unsigned char *)buf_addr;
 		if (usb_write_10(srb, ss, start, smallblks)) {
