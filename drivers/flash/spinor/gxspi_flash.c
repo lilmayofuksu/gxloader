@@ -170,3 +170,47 @@ erase_64:
 		return -1;
 	}
 }
+
+int gxspi_flash_otp_get_region_num(struct gxspi_flash *flash, u32 *num)
+{
+	struct gxspi_otp_info *otp = flash->info->otp;
+
+	if (otp == NULL)
+		return -1;
+
+	*num = otp->region_num;
+	return 0;
+}
+
+int gxspi_flash_otp_set_region(struct gxspi_flash *flash, u32 region)
+{
+	struct gxspi_otp_info *otp = flash->info->otp;
+
+	if (otp == NULL || region >= otp->region_num)
+		return -1;
+
+	otp->flags = (otp->flags & ~7) | region;
+	return 0;
+}
+
+int gxspi_flash_otp_get_region(struct gxspi_flash *flash, u32 *region)
+{
+	struct gxspi_otp_info *otp = flash->info->otp;
+
+	if (otp == NULL)
+		return -1;
+
+	*region = otp->flags & 7;
+	return 0;
+}
+
+int gxspi_flash_otp_get_size(struct gxspi_flash *flash, u32 *size)
+{
+	struct gxspi_otp_info *otp = flash->info->otp;
+
+	if (otp == NULL)
+		return -1;
+
+	*size = otp->total_size;
+	return 0;
+}
