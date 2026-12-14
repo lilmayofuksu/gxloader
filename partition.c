@@ -141,6 +141,14 @@ static unsigned int flash_erase_sector(unsigned int data_addr, int top)
 	return sector_address;
 }
 
+static inline void set_mtd(struct partition_info *p, int *id)
+{
+	if (p->file_system_type != HIDE)
+		p->mtd_id = (*id)++;
+	else
+		p->mtd_id = 0xFF;
+}
+
 int table_read(struct partition_table *tbl, unsigned char *data)
 {
 	int i, mtd_id = 0;
@@ -186,10 +194,7 @@ int table_read(struct partition_table *tbl, unsigned char *data)
 		tbl->tables[i].crc_verify = char2int(crc32_table + i * 4);
 		tbl->tables[i].version = char2int16(part_version + i * 2);
 
-		if (tbl->tables[i].file_system_type != HIDE)
-			tbl->tables[i].mtd_id = mtd_id++;
-		else
-			tbl->tables[i].mtd_id = 0xFF;
+		set_mtd(&tbl->tables[i], &mtd_id);
 	}
 
 	return check_table_crc(tbl, data, FLASH_PARTITION_SIZE);
