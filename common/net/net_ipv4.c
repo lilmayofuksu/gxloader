@@ -640,6 +640,7 @@ int icmp_ping(in_addr_t destip, int count)
 		memcpy(packet.icmp.data, s_pingmsg, sizeof s_pingmsg);
 
 		packet.icmp.checksum = ipv4_calc_checksum(&packet.icmp, sizeof packet.icmp);
+		eth_receive(WAIT_ICMP_REPLY, 10);
 
 		if (ip_transmit(destip, IPPROTO_ICMP, sizeof packet.icmp, &packet, 0) != 0)
 			break;

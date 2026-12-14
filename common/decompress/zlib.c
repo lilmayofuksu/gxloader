@@ -128,7 +128,7 @@ typedef enum {
 	DISTS
 } codetype;
 
-extern int inflate_table OF((codetype type, unsigned short FAR *lens,
+local int inflate_table OF((codetype type, unsigned short FAR *lens,
 			unsigned codes, code FAR * FAR *table,
 			unsigned FAR *bits, unsigned short FAR *work));
 /*+++++*/
@@ -255,7 +255,7 @@ struct inflate_state {
    subject to change. Applications should only use zlib.h.
    */
 
-void inflate_fast OF((z_streamp strm, unsigned start));
+local void inflate_fast OF((z_streamp strm, unsigned start));
 /*+++++*/
 /* inffixed.h -- table for decoding fixed codes
  * Generated automatically by makefixed().
@@ -407,7 +407,7 @@ bytes, which is the maximum length that can be coded.  inflate_fast()
 requires strm->avail_out >= 258 for each loop to avoid checking for
 output space.
 */
-void inflate_fast(strm, start)
+local void inflate_fast(strm, start)
 	z_streamp strm;
 	unsigned start;         /* inflate()'s starting value for strm->avail_out */
 {
@@ -684,7 +684,7 @@ dodist:
    table index bits.  It will differ if the request is greater than the
    longest code or if it is less than the shortest code.
    */
-int inflate_table(type, lens, codes, table, bits, work)
+local int inflate_table(type, lens, codes, table, bits, work)
 	codetype type;
 	unsigned short FAR *lens;
 	unsigned codes;
