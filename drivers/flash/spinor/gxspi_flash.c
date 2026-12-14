@@ -42,6 +42,8 @@ int gxspi_flash_calc_range(struct gxspi_flash *flash, u32 *len)
 	u8 sr[2];
 	u8 cmd[2];
 	u32 i;
+	u32 val = -1;
+	int ret = -1;
 
 	*len = 0;
 	sr[0] = 0;
@@ -49,7 +51,7 @@ int gxspi_flash_calc_range(struct gxspi_flash *flash, u32 *len)
 	spi = flash->spi;
 
 	if (!flash->info->protect || !flash->info->protect->range)
-		goto err;
+		goto out;
 
 	spi_nor_wait_till_ready(spi);
 
@@ -109,14 +111,15 @@ int gxspi_flash_calc_range(struct gxspi_flash *flash, u32 *len)
 	for (i = 0; i < pt->count; i++) {
 		r = pt->range[i];
 		if ((sr[0] & r.sr1_mask) == r.sr1_val && (sr[1] & r.sr2_mask) == r.sr2_val) {
-			*len = r.len;
-			return r.len == -1 ? -1 : 0;
+			val = r.len;
+			break;
 		}
 	}
+	ret = -(val == -1);
 
-err:
-	*len = -1;
-	return -1;
+out:
+	*len = val;
+	return ret;
 }
 
 int spi_nor_write_protect_lock(struct gxspi_flash *flash, u32 protect_len)
