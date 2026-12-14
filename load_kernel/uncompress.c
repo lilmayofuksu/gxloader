@@ -38,7 +38,7 @@ int cramfs_uncompress_block (void *dst, void *src, int srclen)
 {
 	int err;
 
-	zlib_inflateReset (&stream);
+	err = zlib_inflateReset (&stream);
 
 	stream.next_in = src;
 	stream.avail_in = srclen;
