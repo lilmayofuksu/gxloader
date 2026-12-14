@@ -19,14 +19,15 @@ int partition_search_table(unsigned char *data, struct partition_table *tbl)
 	uint8_t  buf[V4_TABLE_SIZE] = {0,};
 	struct partition_table tmp_table;
 	uint32_t magic;
-	unsigned char *p = data;
+	unsigned int p = (unsigned int)data;
+	unsigned int end = p + FLASH_TABLE_SEARCH_MAX;
 
 	do {
-		memcpy(buf, p, 4);
+		memcpy(buf, (void *)p, 4);
 
 		magic = char2int(buf);
 		if (magic == PARTITION_MAGIC) {
-			memcpy(buf, p, V4_TABLE_SIZE);
+			memcpy(buf, (void *)p, V4_TABLE_SIZE);
 			if (table_read(&tmp_table, buf) == 0) {
 				memcpy(tbl, &tmp_table, sizeof(struct partition_table));
 				nofound = 0;
@@ -35,7 +36,7 @@ int partition_search_table(unsigned char *data, struct partition_table *tbl)
 			}
 		}
 		else if (magic == PARTITION_V2_MAGIC) {
-			memcpy(buf, p, V4_TABLE_SIZE);
+			memcpy(buf, (void *)p, V4_TABLE_SIZE);
 			if (table_v2_read(&tmp_table, buf) == 0) {
 				memcpy(tbl, &tmp_table, sizeof(struct partition_table));
 				nofound = 0;
@@ -44,7 +45,7 @@ int partition_search_table(unsigned char *data, struct partition_table *tbl)
 			}
 		}
 		else if (magic == PARTITION_V4_MAGIC) {
-			memcpy(buf, p, V4_TABLE_SIZE);
+			memcpy(buf, (void *)p, V4_TABLE_SIZE);
 			if (table_v4_read(&tmp_table, buf) == 0) {
 				memcpy(tbl, &tmp_table, sizeof(struct partition_table));
 				nofound = 0;
@@ -54,7 +55,7 @@ int partition_search_table(unsigned char *data, struct partition_table *tbl)
 		}
 
 		p++;
-	} while (p < data + FLASH_TABLE_SEARCH_MAX);
+	} while (p < end);
 
 	return nofound;
 }
