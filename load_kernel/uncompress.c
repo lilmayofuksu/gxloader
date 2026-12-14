@@ -27,20 +27,18 @@
 #include "util.h"
 #endif
 
-#include "zlib.h"
+#include "../common/decompress/zlib_inflate/zlib.h"
+
+#define ENOMEM		12
 
 static z_stream stream;
-
-//#define ZALLOC_ALIGNMENT	16
-void *zalloc(void *, unsigned, unsigned);
-void zfree(void *, void *, unsigned);
 
 /* Returns length of decompressed data. */
 int cramfs_uncompress_block (void *dst, void *src, int srclen)
 {
 	int err;
 
-	inflateReset (&stream);
+	zlib_inflateReset (&stream);
 
 	stream.next_in = src;
 	stream.avail_in = srclen;
@@ -48,7 +46,7 @@ int cramfs_uncompress_block (void *dst, void *src, int srclen)
 	stream.next_out = dst;
 	stream.avail_out = 4096 * 2;
 
-	err = inflate (&stream, Z_FINISH);
+	err = zlib_inflate (&stream, Z_FINISH);
 
 	if (err != Z_STREAM_END)
 		goto err;
@@ -64,18 +62,16 @@ int cramfs_uncompress_init (void)
 {
 	int err;
 
-	stream.zalloc = 0;
-	stream.zfree = 0;
-	stream.next_in = 0;
+	stream.next_in = NULL;
 	stream.avail_in = 0;
 
-#if defined(CONFIG_HW_WATCHDOG) || defined(CONFIG_WATCHDOG)
-	stream.outcb = (cb_func) WATCHDOG_RESET;
-#else
-	stream.outcb = Z_NULL;
-#endif /* CONFIG_HW_WATCHDOG */
+	stream.workspace = malloc(zlib_inflate_workspacesize());
+	if (!stream.workspace) {
+		printf("Error: zlib malloc workspace failed!\n");
+		return -ENOMEM;
+	}
 
-	err = inflateInit (&stream);
+	err = zlib_inflateInit2 (&stream, MAX_WBITS);
 	if (err != Z_OK) {
 		printf ("Error: inflateInit2() returned %d\n", err);
 		return -1;
@@ -86,7 +82,8 @@ int cramfs_uncompress_init (void)
 
 int cramfs_uncompress_exit (void)
 {
-	inflateEnd (&stream);
+	if (stream.workspace)
+		free(stream.workspace);
+	zlib_inflateEnd (&stream);
 	return 0;
 }
-
