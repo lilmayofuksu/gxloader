@@ -609,20 +609,20 @@ void command_gx_otp_twrite(int argc, const char **argv)
 	unsigned int addr, crc, rcv_crc;
 	unsigned char *data;
 	char *str;
-	int odd, len;
+	int n, odd, len;
 
 	if (argc < 4) {
 		printf("arg not enough, please read help.\n");
 		return;
 	}
 
-	len = strlen(argv[3]);
-	odd = len & 1;
+	n = strlen(argv[3]);
+	odd = n & 1;
 	if (odd) {
-		str = malloc(len + 1);
+		str = malloc(n + 1);
 		*str++ = '0';
 	} else
-		str = malloc(len);
+		str = malloc(n);
 	strcpy(str, argv[3]);
 	if (odd)
 		str--;
@@ -700,8 +700,8 @@ static char *net_dtb_buf;
 COMMAND(netdump, command_netdump, "<partition name|flash addr> <server ipaddr> <file name> <dump size> -- dump according net. ");
 void command_netdump(int argc, const char **argv)
 {
-	in_addr_t ipaddr;
 	unsigned int len;
+	in_addr_t ipaddr;
 	char *buf;
 
 	if (argc < 5) {
@@ -730,7 +730,9 @@ void command_netdump(int argc, const char **argv)
 		}
 		flash_dump(&argv[1], buf, len);
 
-		while (icmp_ping(ipaddr, 1) <= 0) {
+		while (1) {
+			if (icmp_ping(ipaddr, 1) > 0)
+				break;
 			printf("ping failed, please check the network hardware connection");
 			printf(" and restart the board to try again.\n");
 			net_dev_down();
@@ -750,8 +752,9 @@ SUBCOMMAND(partition, download, command_partition_download, \
 void command_partition_download(int argc, const char **argv)
 {
 	in_addr_t ipaddr;
-	unsigned int len, size;
+	unsigned int len;
 	char *buf, *tmp;
+	unsigned int size;
 	int ret;
 
 	if (network_up(0) != 0)
@@ -778,7 +781,9 @@ void command_partition_download(int argc, const char **argv)
 			}
 		}
 
-		while (icmp_ping(ipaddr, 1) <= 0) {
+		while (1) {
+			if (icmp_ping(ipaddr, 1) > 0)
+				break;
 			printf("ping failed, please check the network hardware connection");
 			printf(" and restart the board to try again.\n");
 			net_dev_down();
@@ -796,10 +801,10 @@ void command_partition_download(int argc, const char **argv)
 			if (strcmp(argv[6], "yaffs") == 0 || strcmp(argv[6], "yaffs2") == 0)
 				flash_download(&argv[2], buf, len, 1);
 			else if (net_dtb_len != 0 && strcmp(argv[6], "kernel") == 0) {
-				tmp = malloc(net_dtb_len + len);
+				tmp = malloc(len + net_dtb_len);
 				memcpy(tmp, net_dtb_buf, net_dtb_len);
 				memcpy(tmp + net_dtb_len, buf, len);
-				flash_download(&argv[2], tmp, net_dtb_len + len, 0);
+				flash_download(&argv[2], tmp, len + net_dtb_len, 0);
 				if (tmp)
 					free(tmp);
 				if (net_dtb_buf)
@@ -1703,20 +1708,23 @@ nomem:
 	else if (strcmp(argv[3], "yaffs") == 0 || strcmp(argv[3], "yaffs2") == 0)
 		flash_download(&argv[1], buf, size, 1);
 	else if (usb_dtb_len != 0 && strcmp(argv[3], "kernel") == 0) {
-		tmp = malloc(usb_dtb_len + size);
+		tmp = malloc(size + usb_dtb_len);
 		memcpy(tmp, usb_dtb_buf, usb_dtb_len);
 		memcpy(tmp + usb_dtb_len, buf, size);
-		flash_download(&argv[1], tmp, usb_dtb_len + size, 0);
-		printf("allsize : %d = 0x%x\n", usb_dtb_len + size, usb_dtb_len + size);
+		flash_download(&argv[1], tmp, size + usb_dtb_len, 0);
+		printf("allsize : %d = 0x%x\n", size + usb_dtb_len, size + usb_dtb_len);
 		if (tmp)
 			free(tmp);
 		if (usb_dtb_buf)
 			free(usb_dtb_buf);
 	} else
 		flash_download(&argv[1], buf, size, 0);
-out:
-	free(buf);
+	goto out;
 stop:
 	usb_cmd_stop();
+	return;
+out:
+	free(buf);
+	goto stop;
 }
 #endif

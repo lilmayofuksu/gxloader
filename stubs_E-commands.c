@@ -1,5 +1,5 @@
 #include "stdio.h"
-#include "gx_api.h"
+extern void udelay(unsigned int usec);
 #include "string.h"
 #include "partition.h"
 #include "boot.h"
