@@ -64,14 +64,14 @@ int spi_nor_write(struct gxspi_flash *flash, u32 to, const u8 *buf, u32 len)
 	if (page_offset + len <= 256) {
 		t[1].len = len;
 		spi_sync(spi, &m);
-		retlen = m.actual_length - (flash->addr_width + 1);
+		retlen = m.actual_length - m25p_cmdsz(flash);
 	} else {
 		u32 i;
 
 		page_size = 256 - page_offset;
 		t[1].len = page_size;
 		spi_sync(spi, &m);
-		retlen = m.actual_length - (flash->addr_width + 1);
+		retlen = m.actual_length - m25p_cmdsz(flash);
 
 		for (i = page_size; i < len; i += page_size) {
 			page_size = len - i;
@@ -89,7 +89,7 @@ int spi_nor_write(struct gxspi_flash *flash, u32 to, const u8 *buf, u32 len)
 			spi_sync(spi, &m);
 
 			if (retlen)
-				retlen += m.actual_length - (flash->addr_width + 1);
+				retlen += m.actual_length - m25p_cmdsz(flash);
 		}
 	}
 
@@ -126,7 +126,7 @@ int spi_nor_read_normal(struct gxspi_flash *flash, u32 from, u8 *buf, u32 len)
 
 	spi_sync(spi, &m);
 
-	return m.actual_length - (flash->addr_width + 1);
+	return m.actual_length - m25p_cmdsz(flash);
 }
 
 int spi_nor_read_dual(struct gxspi_flash *flash, u32 from, u8 *buf, u32 len)
@@ -161,7 +161,7 @@ int spi_nor_read_dual(struct gxspi_flash *flash, u32 from, u8 *buf, u32 len)
 
 	spi_sync(spi, &m);
 
-	return m.actual_length - (flash->addr_width + 1) - 1;
+	return m.actual_length - m25p_cmdsz(flash) - 1;
 }
 
 int spi_nor_read(struct gxspi_flash *flash, u32 from, u8 *buf, u32 len)

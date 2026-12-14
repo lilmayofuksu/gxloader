@@ -145,6 +145,11 @@ struct gxspi_flash {
 	u8 command[8];
 };
 
+static inline int m25p_cmdsz(struct gxspi_flash *flash)
+{
+	return 1 + flash->addr_width;
+}
+
 u8 spi_nor_read_sr(struct spi_device *spi);
 void spi_nor_wait_till_ready(struct spi_device *spi);
 int spi_nor_read_fr(struct spi_device *spi, u8 *val);
