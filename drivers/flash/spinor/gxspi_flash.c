@@ -1,5 +1,10 @@
 #include "gxspi_flash.h"
 
+void gxspi_flash_wait_ready(struct spi_device *spi)
+{
+	spi_nor_wait_till_ready(spi);
+}
+
 static inline int spi_write_cmd(struct spi_device *spi, u32 cmd)
 {
 	u8 code = cmd;
