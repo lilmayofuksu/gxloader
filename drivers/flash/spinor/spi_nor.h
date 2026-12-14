@@ -183,7 +183,7 @@ int spi_nor_lock_status_get(struct gxspi_flash *flash, int *status);
 void spi_nor_sector_range(struct gxspi_flash *flash, u32 addr, u32 len, u32 *start, u32 *end);
 
 void gxspi_flash_wait_ready(struct spi_device *spi);
-int gxspi_flash_calc_range(struct gxspi_flash *flash, u32 *len);
+u32 gxspi_flash_calc_range(struct gxspi_flash *flash, u32 *len);
 int spi_nor_write_protect_lock(struct gxspi_flash *flash, u32 protect_len);
 int gxspi_flash_otp_erase(struct gxspi_flash *flash);
 int gxspi_flash_otp_write(struct gxspi_flash *flash, u32 offset, const u8 *buf, u32 len);
