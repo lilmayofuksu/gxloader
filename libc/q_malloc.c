@@ -63,7 +63,7 @@ extern void free_basic(void *ptr);
 #define MEM_FRAG_AVOIDANCE
 
 /* computes hash number for big buckets*/
-inline static unsigned long big_hash_idx(unsigned long s)
+static __attribute__((noinline)) unsigned long big_hash_idx(unsigned long s)
 {
 	int idx;
 	/* s is rounded => s = k*2^n (ROUNDTO=2^n) 
