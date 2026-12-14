@@ -19,20 +19,11 @@
 #include "usb.h"
 
 extern int network_up(int force);
-extern void wdt_reboot(int ms);
+extern void wdt_reboot(unsigned int ms);
 extern unsigned long long gx_timer_get_us(void);
 extern unsigned int gx_timer_get_ms(void);
 extern void gx_timer_delay_us(unsigned int us);
-extern void gx_timer_init(void);
-extern int gxflash_get_info(int type);
-extern void gxflash_eraseblock(unsigned int addr, unsigned int len);
-extern int gxflash_otp_lock(void);
-extern int gxflash_otp_status(unsigned char *status);
-extern int gxflash_otp_erase(void);
-extern int gxflash_otp_write(unsigned int addr, unsigned char *buf, unsigned int len);
-extern int gxflash_otp_read(unsigned int addr, unsigned char *buf, unsigned int len);
-extern int gxflash_otp_get_region(int *region);
-extern int gxflash_otp_set_region(int region);
+extern int gx_timer_init(void);
 extern int gx_otp_read(unsigned int addr, unsigned int len, unsigned char *buf);
 extern int gx_otp_write(unsigned int addr, unsigned int len, unsigned char *buf);
 extern unsigned char *hexstr_to_bin(const char *str, int *len);
@@ -513,7 +504,7 @@ void command_sflash_otp(int argc, const char **argv)
 {
 	const char *cmd;
 	unsigned char status;
-	int region;
+	unsigned int region;
 
 	if (argc < 2) {
 		printf("arg not enough, please read help.\n");
