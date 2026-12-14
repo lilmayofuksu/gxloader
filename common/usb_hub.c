@@ -437,12 +437,10 @@ static int usb_hub_configure(struct usb_device *dev)
 			portstatus = le16_to_cpu(portsts->wPortStatus);
 			portchange = le16_to_cpu(portsts->wPortChange);
 
-			if ((portchange & USB_PORT_STAT_C_CONNECTION) ==
-				(portstatus & USB_PORT_STAT_CONNECTION))
+			if ((portchange & USB_PORT_STAT_C_CONNECTION) &&
+			    (portstatus & USB_PORT_STAT_CONNECTION))
 				break;
-
-			mdelay(100);
-		} while (get_timer(start) < CONFIG_SYS_HZ * 10);
+		} while (get_timer(start) < CONFIG_SYS_HZ);
 
 		if (ret < 0)
 			continue;
