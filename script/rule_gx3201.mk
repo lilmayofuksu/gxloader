@@ -15,14 +15,9 @@ DRAM_ADDR_HEAD	    = 9
 DRAMBASE            = 0x$(DRAM_ADDR_HEAD)0000000
 SRAMBASE	    = 0x$(REG_ADDR_HEAD)0100000
 
-STACK_SIZE          = 2
-QUARTER             = 4
-QDRAM_SIZE          = $(shell expr $(DRAM_SIZE) / $(QUARTER))
-LOADERBASE_TMP1     = $(shell expr $(DRAM_SIZE) - $(HOLE_SIZE))
-LOADERBASE_TMP2     = $(shell expr $(LOADERBASE_TMP1) - $(QDRAM_SIZE))
-LOADERBASE_TMP3     = $(shell expr $(LOADERBASE_TMP2) - $(STACK_SIZE))
-LOADERBASE          = 0x$(DRAM_ADDR_HEAD)$(shell printf %02x $(LOADERBASE_TMP3))80000
-STACKOFFSET         = 0x$(shell printf %x $(LOADERBASE_TMP2))00000
+# Gen's map: stack grows down from stage2, keep in sync with gxloader.lds ORIGIN.
+LOADERBASE          = 0x93f60000
+STACKOFFSET         = 0x3f60000
 
 # Object files
 SOBJS-y = cpu/ck/$(CONFIG_CPU)/$(CONFIG_CPU)_start.o
