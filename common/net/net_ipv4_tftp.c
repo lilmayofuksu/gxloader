@@ -57,7 +57,7 @@ void tftp_dump_packet(struct sk_buff *skb, int need_parsing)
 	printf("TFTP : \n");
 }
 
-int ipv4_tftp(in_addr_t ipaddr, int port, char *filename, unsigned int addr, unsigned int *datalen)
+int ipv4_tftp(in_addr_t ipaddr, int port, int opcode, char *filename, unsigned int addr, unsigned int *datalen)
 {
 	tftpip_t packet;
 	int len, nretry;
@@ -65,21 +65,23 @@ int ipv4_tftp(in_addr_t ipaddr, int port, char *filename, unsigned int addr, uns
 	struct sk_buff *skb = NULL;
 	unsigned char *dataptr;
 	unsigned int iport = ipv4_alloc_port();
-	unsigned int blksize = TFTP_DEF_PACKET;
+	unsigned int blksize = TFTP_MAX_PACKET;
 	unsigned int last_block = 0;
+	unsigned int block;
 
 	dataptr = (unsigned char *) addr;
-	*datalen = 0;
+	if (opcode == TFTPOP_RRQ)
+		*datalen = 0;
 
-	// send RRQ
-	packet.tftp.opcode = htons(TFTPOP_RRQ);
+	// send RRQ or WRQ
+	packet.tftp.opcode = htons(opcode);
 	len = sizeof packet.tftp.opcode;
 	len += sprintf((char *) packet.tftp.u.rrq, "%s%coctet%c%s%c%d",
 			filename, 0, 0, blkstr, 0, TFTP_MAX_PACKET);
 	len += 1;
 
 	for (nretry = 1; nretry <= MAX_TFTP_RETRIES; ++nretry) {
-		printf("Getting (%s)...\n", filename);
+		printf("%s (%s)...\n", opcode == TFTPOP_RRQ ? "Getting" : "Dumpping into", filename);
 		udp_transmit(ipaddr, iport, port, len, &packet, 0);
 		if ((skb = udp_receive(ipaddr, 0, iport, TIMEOUT)) != NULL)
 			break;
@@ -99,9 +101,25 @@ int ipv4_tftp(in_addr_t ipaddr, int port, char *filename, unsigned int addr, uns
 		{
 			case TFTPOP_RRQ :
 			case TFTPOP_WRQ :
-			case TFTPOP_ACK :
 				// invalid op code for client
 				// just ignore them
+				break;
+			case TFTPOP_ACK :
+				if (*datalen <= blksize * skb->tftp->u.ack.block)
+					return 0;
+				if (skb->tftp->u.ack.block != last_block)
+					continue;
+				block = skb->tftp->u.ack.block;
+
+				packet.tftp.opcode = htons(TFTPOP_DATA);
+				packet.tftp.u.data.block = htons(skb->tftp->u.ack.block + 1);
+				if ((skb->tftp->u.ack.block + 1) * blksize > *datalen)
+					len = *datalen - blksize * skb->tftp->u.ack.block;
+				else
+					len = blksize;
+				memcpy(packet.tftp.u.data.data, dataptr + skb->tftp->u.ack.block * blksize, len);
+				udp_transmit(ipaddr, iport, skb->udp->src, len + 4, &packet, 0);
+				last_block = block + 1;
 				break;
 			case TFTPOP_DATA :
 				// print progress
@@ -133,7 +151,6 @@ int ipv4_tftp(in_addr_t ipaddr, int port, char *filename, unsigned int addr, uns
 
 				if (len < blksize) {
 					printf("\n");
-					//printf("Received %d (0x%x) bytes\n", *datalen, *datalen);
 					return 0;
 				}
 				break;
@@ -153,10 +170,8 @@ int ipv4_tftp(in_addr_t ipaddr, int port, char *filename, unsigned int addr, uns
 				break;
 			case TFTPOP_OACK :
 				// reply with ACK
-				if (strcmp((char*)skb->tftp->u.oack.data, (char*)blkstr) == 0) {
+				if (strcmp((char*)skb->tftp->u.oack.data, (char*)blkstr) == 0)
 					blksize = atoi((char*)&(skb->tftp->u.oack.data[strlen(blkstr) + 1]));
-					printf("Block size set to %d.\n", blksize);
-				}
 				packet.tftp.opcode = htons(TFTPOP_ACK);
 				packet.tftp.u.ack.block = 0;
 				udp_transmit(ipaddr, iport, skb->udp->src, 4, &packet, 0);

@@ -453,7 +453,7 @@ struct sk_buff *udp_receive(in_addr_t fromip, unsigned int srcsock, unsigned int
 int ipv4_bootp(int bootp);
 
 // TFTP (net_ipv4_tftp.c)
-int ipv4_tftp(in_addr_t ipaddr, int port, char *filename, unsigned int addr, unsigned int *datalen);
+int ipv4_tftp(in_addr_t ipaddr, int port, int opcode, char *filename, unsigned int addr, unsigned int *datalen);
 
 // DNS (net_ipv4_dns.c)
 in_addr_t ipv4_gethostbyname(char *name);
