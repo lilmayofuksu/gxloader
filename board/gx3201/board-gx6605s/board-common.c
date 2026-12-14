@@ -84,6 +84,7 @@ void gpio_init(void)
 	unsigned int entry_num = 0;
 	unsigned int base = 0;
 	struct gpio_sram_table *sram = (struct gpio_sram_table *)GPIO_SRAM_TABLE;
+	struct gpio_entry_bootloader *sram_entry, *src;
 
 	for (i = 0; i < ARRAY_MAX_COUNT; i++) {
 		if ((g_gpio_table[i].vir_gpio & g_gpio_table[i].phy_gpio) == ARRAY_END_FLAG) {
@@ -99,8 +100,8 @@ void gpio_init(void)
 	else
 		sram->valid = 1;
 
-	for (i = 0; i < entry_num; i++) {
-		memcpy(&sram->entry[i], &g_gpio_table[i], sizeof(struct gpio_entry_bootloader));
+	for (i = 0, src = g_gpio_table, sram_entry = sram->entry; i < entry_num; i++, src++, sram_entry++) {
+		memcpy(sram_entry, src, sizeof(struct gpio_entry_bootloader));
 
 		if (!g_gpio_table[i].config_valid)
 			continue;
@@ -118,11 +119,11 @@ void gpio_init(void)
 			printf("file(%s) line(%d):gpio parameters error.\n", "board/gx6605s/board-common.c", 172);
 
 		if (g_gpio_table[i].io_mode) {
-			((volatile struct gpio_register *)base)->rGPIO_EPDDR |= 1 << offs;
+			*(volatile unsigned int *)base |= 1 << offs;
 			if (g_gpio_table[i].output_value)
-				((volatile struct gpio_register *)base)->rGPIO_EPBSET = 1 << offs;
+				*(volatile unsigned int *)(base + 8) = 1 << offs;
 			else
-				((volatile struct gpio_register *)base)->rGPIO_EPBCLR = 1 << offs;
+				*(volatile unsigned int *)(base + 12) = 1 << offs;
 		}
 	}
 }
