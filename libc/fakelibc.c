@@ -2,6 +2,46 @@
 #include "stdio.h"
 #include "string.h"
 
+#include "q_malloc.h"
+
+struct heap_block {
+	struct qm_block* block;
+	unsigned char *startptr;
+	unsigned int size;
+};
+
+static int heap_inited = 0;
+static struct qm_block* mem_block;
+static int count = 0;
+struct heap_block heap_blocks[8];
+
+void free_basic(void *ptr)
+{
+	int i;
+
+	for (i=0; i < count; i++) {
+		if ( (unsigned int)ptr >= (unsigned int)heap_blocks[i].startptr &&
+				(unsigned int)ptr <= (unsigned int)(heap_blocks[i].startptr + heap_blocks[i].size))
+		{
+			qm_free(heap_blocks[i].block, ptr);
+			break;
+		}
+	}
+}
+
+void *malloc_basic(int size)
+{
+	int i;
+	void *p;
+
+	for (i=0; i < count; i++) {
+		if ((p = qm_malloc(heap_blocks[i].block, size)))
+			return p;
+	}
+
+	return NULL;
+}
+
 int isspace(int ch)
 {
 	return (ch == '\r' || ch == '\n' || ch == ' ' || ch == '\t') ? 1 : 0;
@@ -10,6 +50,11 @@ int isspace(int ch)
 int isdigit(int ch)
 {
 	return (ch >= '0' && ch <= '9') ? 1 : 0;
+}
+
+int isupper(int ch)
+{
+	return (ch >= 'A' && ch <= 'Z') ? 1 : 0;
 }
 
 int toupper(int ch)
@@ -37,37 +82,6 @@ int islower(int ch)
 }
 
 /*********************************************************/
-
-#ifndef MULI_MEM
-static int heap_inited = 0;
-
-#include "q_malloc.h"
-static struct qm_block* mem_block;
-#define malloc_init(p, s) qm_malloc_init(p, s)
-#define pkg_malloc(s)     qm_malloc(mem_block, (s))
-#define pkg_realloc(p, s) qm_realloc(mem_block, (p), (s))
-#define pkg_free(p)       qm_free(mem_block, (p))
-
-void heap_init(void *startptr, unsigned int size)
-{
-	if (heap_inited)
-		return;
-	mem_block = malloc_init(startptr, size);
-	if (mem_block == 0){
-		printf("Too much pkg memory demanded: %d\n", size);
-	}
-	heap_inited = 1;
-}
-
-void *malloc_basic(int size)
-{
-	return pkg_malloc(size);
-}
-
-void free_basic(void *ptr)
-{
-	pkg_free(ptr);
-}
 
 void *malloc(int size)
 {
@@ -101,73 +115,13 @@ void free(void *ptr)
 	}
 }
 
-void *realloc(void *p, int size)
-{
-	return pkg_realloc(p, size);
-
-}
-
-#else
-#include "q_malloc.h"
-static int count = 0;
-struct heap_block {
-	struct qm_block* block;
-	unsigned char *startptr;
-	unsigned int size;
-} mem_block[8];
-
-void heap_init(void *startptr, unsigned int size)
-{
-	int i;
-
-	for (i = 0; i < count; i++)
-		if (mem_block[i].startptr == startptr)
-			return;
-
-	if (i == count && i < 8)  {
-		mem_block[i].block = qm_malloc_init(startptr, size);
-		if (mem_block[i].block == 0){
-			printf("Too much pkg memory demanded: %d\n", size);
-		}
-		mem_block[i].startptr = startptr;
-		mem_block[i].size     = size;
-		count++;
-	}
-}
-
-void *malloc_basic(int size)
-{
-	int i;
-	void *p;
-	
-	for (i=0; i < count; i++) {
-		if ((p = qm_malloc(mem_block[i].block, size)))
-			return p;
-	}
-
-	return NULL;
-}
-
-void free_basic(void *ptr)
-{
-	int i;
-
-	for (i=0; i < count; i++) {
-		if ( (unsigned int)ptr >= (unsigned int)mem_block[i].startptr &&
-				(unsigned int)ptr <= (unsigned int)(mem_block[i].startptr + mem_block[i].size))
-		{
-			qm_free(mem_block[i].block, ptr);
-			break;
-		}
-	}
-}
-
-unsigned char *malloc(unsigned long size)
+unsigned char *page_malloc(unsigned long size)
 {
 	unsigned char *node;
 	unsigned char *tmp, *ret;
 
-#define PAGE_ALIGN (1 << 5)	//ck610 must addr 32bytes align, len 32bytes align
+#undef PAGE_ALIGN
+#define PAGE_ALIGN (1 << 12)
 
     unsigned int ssize = sizeof(void *) + size + PAGE_ALIGN;
     unsigned int *p;
@@ -186,7 +140,7 @@ unsigned char *malloc(unsigned long size)
     return ret;
 }
 
-void free(unsigned char *p)
+void page_free(unsigned char *p)
 {
 	if(p){
 		void *tmp = (void *)(*(unsigned int *)((unsigned int)p - 4));
@@ -199,17 +153,16 @@ void *realloc(void *ptr, int size)
 	int i;
 
 	for (i=0; i < count; i++) {
-		if ( (unsigned int)ptr >= (unsigned int)mem_block[i].startptr &&
-				(unsigned int)ptr <= (unsigned int)(mem_block[i].startptr + mem_block[i].size))
+		if ( (unsigned int)ptr >= (unsigned int)heap_blocks[i].startptr &&
+				(unsigned int)ptr <= (unsigned int)(heap_blocks[i].startptr + heap_blocks[i].size))
 		{
-			return qm_realloc(mem_block[i].block, ptr, size);
+			return qm_realloc(heap_blocks[i].block, ptr, size);
 		}
 	}
 
 	return NULL;
 }
 
-#endif
 //
 // stdlib
 //
@@ -286,20 +239,20 @@ unsigned long long simple_strtoull(const char *cp,char **endp,unsigned int base)
 	return result;
 }
 
-extern void uart_compatible_putc(int ch);
-extern int uart_getc(void);
+extern void uart_compatible_putc(int ch, int port);
+extern int uart_getc(int port);
 
 
 inline int putc(int ch)
 {
-	uart_compatible_putc(ch);
+	uart_compatible_putc(ch, 0);
 
 	return 0;
 }
 
-inline int getc(void)
+int getc(void)
 {
-	return uart_getc();
+	return uart_getc(0);
 }
 
 enum { GETSTR_ESCAPE = 0x01, GETSTR_APPEND = 0x02, GETSTR_APPENDDISP = 0x04 };
@@ -315,13 +268,13 @@ char *gets(char *str, int maxlen, int flag)
 	if (flag & GETSTR_APPEND) {
 		while (str[pos] != 0) {
 			if (flag & GETSTR_APPENDDISP)
-				uart_compatible_putc(str[pos]);
+				uart_compatible_putc(str[pos], 0);
 			++pos;
 		}
 	}
 
 	for (;;) {
-		ch = uart_getc();
+		ch = uart_getc(0);
 
 		// escape sequence (0x1b, ...)
 		if (ch == 0x1b) {
@@ -337,17 +290,17 @@ char *gets(char *str, int maxlen, int flag)
 			ch = '\r';
 
 		if (ch != '\b')
-			uart_compatible_putc(ch);
+			uart_compatible_putc(ch, 0);
 		if (ch == '\r') {
-			uart_compatible_putc('\n');
+			uart_compatible_putc('\n', 0);
 			break;
 		}
 		else if (ch == '\b') {
 			if (pos > 0) {
 				--pos;
-				uart_compatible_putc(ch);
-				uart_compatible_putc(' ');
-				uart_compatible_putc(ch);
+				uart_compatible_putc(ch, 0);
+				uart_compatible_putc(' ', 0);
+				uart_compatible_putc(ch, 0);
 			}
 		}
 		else {
@@ -363,13 +316,13 @@ char *gets(char *str, int maxlen, int flag)
 
 void puts(const char *t)
 {
-    while (*t) uart_compatible_putc(*t++);
+    while (*t) uart_compatible_putc(*t++, 0);
 }
 
 void putnstr( const char* str, int n)
 {
 	while (n && *str != '\0') {
-		uart_compatible_putc(*str) ;
+		uart_compatible_putc(*str, 0);
 		str++;
 		n--;
 	}
@@ -389,6 +342,35 @@ int printf(const char *fmt, ...)
 	puts(buf);
 
 	return i;
+}
+
+void heap_init(void *startptr, unsigned int size)
+{
+	if (heap_inited)
+		return;
+	mem_block = qm_malloc_init(startptr, size);
+	if (mem_block == 0 && startptr)
+		printf("Too much pkg memory demanded: %d\n", size);
+	heap_inited = 1;
+}
+
+void heap_add(void *startptr, unsigned int size)
+{
+	int i;
+
+	for (i = 0; i < count; i++)
+		if (heap_blocks[i].startptr == startptr)
+			return;
+
+	if (i == count && i < 8)  {
+		heap_blocks[i].block = qm_malloc_init(startptr, size);
+		if (heap_blocks[i].block == 0){
+			printf("Too much pkg memory demanded: %d\n", size);
+		}
+		heap_blocks[i].startptr = startptr;
+		heap_blocks[i].size     = size;
+		count++;
+	}
 }
 
 #define GETCMD_MAXBUF       1
