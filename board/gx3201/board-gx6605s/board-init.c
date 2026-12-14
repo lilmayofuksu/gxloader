@@ -8,8 +8,8 @@
 
 char logo_partition_name[20] = PARTITION_LOGO;
 char logo_file_name[20] = "gxlogo.jpg";
-enum cvbs_mode_enum g_cvbs_mode = G_PAL;
-enum ypbpr_hdmi_mode_enum g_ypbpr_hdmi_mode = G_YPBPR_HDMI_1080I_50HZ;
+enum cvbs_mode_enum g_cvbs_mode = G_NTSC_M;
+enum ypbpr_hdmi_mode_enum g_ypbpr_hdmi_mode = G_YPBPR_HDMI_1080P_60HZ;
 
 /*
  * 8M SPI-FLASH

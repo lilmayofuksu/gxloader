@@ -429,8 +429,22 @@ unsigned int DENALI_CONFIG_PHY[26]  __attribute__((section(".sram"))) = {
 };
 
 
+extern int show_jpeg_par_init(unsigned char *jpeg_buf, unsigned int jpeg_size, enum cvbs_mode_enum cvbs_mode, enum ypbpr_hdmi_mode_enum ypbpr_hdmi_mode);
+extern void vpu_svpu_hdmi_init(void);
+extern enum cvbs_mode_enum g_cvbs_mode;
+extern enum ypbpr_hdmi_mode_enum g_ypbpr_hdmi_mode;
+
 void board_late_init(void)
 {
+	/* bring up the video output at boot. the stock loader only does this from
+	   gx_show_logo, which is gated on a LOGO partition this board does not have.
+	   show_jpeg_par_init selects the DVE table and vout mode, vpu_svpu_hdmi_init
+	   programs the clocks, DVE and HDMI PHY. no jpeg decode, so the raster is
+	   blank but the sink locks. */
+	printf("hdmi: init 1080p60 ...\n");
+	show_jpeg_par_init(0, 0, g_cvbs_mode, g_ypbpr_hdmi_mode);
+	vpu_svpu_hdmi_init();
+	printf("hdmi: init done\n");
 }
 
 void board_early_init(void)
