@@ -287,6 +287,45 @@ static int get_partition_info_extended (block_dev_desc_t *dev_desc, int ext_part
 	return -1;
 }
 
+int get_partition_num_dos(block_dev_desc_t *dev_desc, int ext_part_sector,
+			  int relative)
+{
+	ALLOC_CACHE_ALIGN_BUFFER(unsigned char, buffer, dev_desc->blksz);
+	dos_partition_t *pt;
+	int i, num;
+
+	if (dev_desc->block_read(dev_desc->dev, ext_part_sector, 1, (ulong *) buffer) != 1) {
+		printf ("** Can't read partition table on %d:%d **\n",
+			dev_desc->dev, ext_part_sector);
+		return 0;
+	}
+	i = test_block_type(buffer);
+	if (i != DOS_MBR) {
+		printf ("bad MBR sector signature 0x%02x%02x\n",
+			buffer[DOS_PART_MAGIC_OFFSET],
+			buffer[DOS_PART_MAGIC_OFFSET + 1]);
+		return 0;
+	}
+
+	num = 0;
+	pt = (dos_partition_t *) (buffer + DOS_PART_TBL_OFFSET);
+	for (i = 0; i < 4; i++, pt++) {
+		if (pt->sys_ind == 0)
+			continue;
+		if (!is_extended(pt->sys_ind)) {
+			num++;
+		} else {
+			int lba_start;
+
+			num += (ext_part_sector == 0);
+			lba_start = le32_to_int (pt->start4) + relative;
+			num += get_partition_num_dos(dev_desc, lba_start,
+				ext_part_sector == 0 ? lba_start : relative);
+		}
+	}
+	return num;
+}
+
 void print_part_dos (block_dev_desc_t *dev_desc)
 {
 	printf("Part\tStart Sector\tNum Sectors\tUUID\t\tType\n");
