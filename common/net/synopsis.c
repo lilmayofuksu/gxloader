@@ -67,6 +67,11 @@ static void synopsis_print_status(struct net_device *dev);
 //static void synopsis_chip_reset(void);
 static struct net_device_stats *synopsis_get_stats(struct net_device *dev);
 
+void synopGMAC_cache_flush(void)
+{
+	dcache_flush();
+}
+
 //
 // Init & Main
 //
@@ -86,13 +91,6 @@ int synopsis_probe(struct net_device *dev){
 }
 
 #ifdef CONFIG_ARCH_CKMMU
-static void inline dcache_disable(void)
-{
-	asm volatile("mfcr r4, cr18");
-	asm volatile("bclri r4,3 "); 
-	asm volatile("mtcr r4, cr18"); 
-}
-
 static void inline cache_disable(void)
 {
 	asm volatile("movi r4, 1"); 
@@ -102,11 +100,6 @@ static void inline cache_disable(void)
 
 int synopsis_init(struct net_device *dev)
 {
-#ifdef CONFIG_ARCH_CKMMU
-	dcache_flush();
-	dcache_disable();
-	//cache_disable();
-#endif
 	synopGMACMappedAddr = (u8 *)ioremap(SYNOPMAC_BASEADDR,0x04);
 	synopGMAC_init_network_interface(dev);
 	return 0;
@@ -171,7 +164,7 @@ int synopsis_send_packet(struct sk_buff *skb, struct net_device *dev, int async)
 			tx_finished = 1;
 			break;
 		}
-		gx_rtc_delay_us(1000);
+		gx_rtc_delay_us(100);
 	}while(delays--);
 	SYNP("delays=%d\n", delays);
 	synopGMAC_intr_handler(HANDLE_TX,(void*)dev);

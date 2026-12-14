@@ -1262,6 +1262,8 @@ s32  synopGMAC_dma_control_init                   ( synopGMACdevice * gmacdev, u
 void synopGMAC_setup_0050a1b0                     ( synopGMACdevice * gmacdev               );
 void check_rmii_flag                              ( synopGMACdevice *gmacdev, int *rmii_flag);
 void check_rtl8201fl_flag                         ( synopGMACdevice *gmacdev                );
+void check_ksz8081_flag                           ( synopGMACdevice *gmacdev                );
+void check_phy_id44_flag                          ( synopGMACdevice *gmacdev                );
 void synopGMAC_setup_fes                          ( synopGMACdevice * gmacdev               );
 void synopGMAC_wd_enable                          ( synopGMACdevice * gmacdev               );
 void synopGMAC_wd_disable                         ( synopGMACdevice * gmacdev               );
