@@ -5,7 +5,7 @@
 #include "boot.h"
 #include "usb.h"
 
-void __attribute__((weak)) boot_kernel(int argc, const char **argv)
+void __attribute__((weak)) doboot(int argc, const char **argv)
 {
 	struct partition_info *p = partition_get(argc > 1 ? argv[1] : PARTITION_KERNEL);
 

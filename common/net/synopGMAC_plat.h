@@ -45,6 +45,8 @@ typedef int bool;
 #define ESYNOPGMACPHYERR  2
 #define ESYNOPGMACBUSY    3
 
+void synopGMAC_cache_flush(void);
+
 static void __inline__ *plat_alloc_memory(u32 bytes)
 {
 	return kmalloc((size_t)bytes, 0);

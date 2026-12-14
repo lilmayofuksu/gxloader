@@ -37,7 +37,7 @@ extern int gx_otp_read(unsigned int addr, unsigned int len, unsigned char *buf);
 extern int gx_otp_write(unsigned int addr, unsigned int len, unsigned char *buf);
 extern unsigned char *hexstr_to_bin(const char *str, int *len);
 extern unsigned long long simple_strtoull(const char *cp, char **endp, unsigned int base);
-extern void boot_kernel(int argc, const char **argv);
+extern void doboot(int argc, const char **argv);
 extern int print_partition_extended(block_dev_desc_t *dev_desc, int ext_part_sector, int relative);
 extern int fat_size(const char *filename, unsigned int *size);
 extern void print_part_dos(block_dev_desc_t *dev_desc);
@@ -127,7 +127,7 @@ void command_rtctime(int argc, const char **argv)
 COMMAND(boot, command_boot, "<partition name | flash address> -- boots kernel");
 void command_boot(int argc, const char **argv)
 {
-	boot_kernel(argc, argv);
+	doboot(argc, argv);
 }
 
 COMMAND(reboot, command_reboot, "[time]  -- reboot after time,time unit is ms and default is 10ms");
@@ -164,7 +164,7 @@ void command_bootp(int argc, const char **argv)
 		else {
 			unsigned int len;
 
-			if ((ipv4_tftp(ipaddr, g_bootconfig.tftp_port, (char *)argv[2], load_addr, &len)) == 0) {
+			if ((ipv4_tftp(ipaddr, g_bootconfig.tftp_port, TFTPOP_RRQ, (char *)argv[2], load_addr, &len)) == 0) {
 				printf("tftp finished, %s: 0x%x 0x%x\n", string_ip, len, load_addr);
 			}
 
@@ -737,7 +737,7 @@ void command_netdump(int argc, const char **argv)
 			net_dev_up();
 		}
 
-		if (ipv4_tftp(ipaddr, g_bootconfig.tftp_port, (char *)argv[3], (unsigned int)buf, &len) == 0)
+		if (ipv4_tftp(ipaddr, g_bootconfig.tftp_port, TFTPOP_WRQ, (char *)argv[3], (unsigned int)buf, &len) == 0)
 			printf("tftp finished %s. Partition: %s,length: %d\n", argv[3], argv[1], len);
 
 		if (buf != (char *)DRAMBASE)
@@ -785,7 +785,7 @@ void command_partition_download(int argc, const char **argv)
 			net_dev_up();
 		}
 
-		if (ipv4_tftp(ipaddr, g_bootconfig.tftp_port, (char *)argv[4], (unsigned int)buf, &len) == 0) {
+		if (ipv4_tftp(ipaddr, g_bootconfig.tftp_port, TFTPOP_RRQ, (char *)argv[4], (unsigned int)buf, &len) == 0) {
 			if (strcmp(argv[6], "dtb") == 0) {
 				net_dtb_buf = malloc(len);
 				net_dtb_len = len;
@@ -1554,7 +1554,7 @@ void net_tftp(int argc, const char **argv)
 			unsigned int addr = DRAMBASE;
 			unsigned int len;
 
-			if ((ipv4_tftp(ipaddr, g_bootconfig.tftp_port, (char *)argv[3], addr, &len)) == 0) {
+			if ((ipv4_tftp(ipaddr, g_bootconfig.tftp_port, TFTPOP_RRQ, (char *)argv[3], addr, &len)) == 0) {
 				printf("tftp finished, %s: 0x%x 0x%x\n", string_ip, len, addr);
 			}
 		}
