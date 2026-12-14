@@ -337,32 +337,37 @@ static volatile unsigned int timer1_overflow;
 static int timer_inited;
 volatile unsigned int *timer0_ov = &timer0_overflow;
 
+static inline unsigned int timer_cnt(unsigned int reg)
+{
+	return TIMER_REG(reg);
+}
+
 unsigned long long gx_timer_get_us(void)
 {
 	unsigned int ov0, cnt0, ov1, cnt1;
 	unsigned int ov0b, cnt0b, ov1b, cnt1b;
-	unsigned long long t, max;
+	unsigned long long t1, t2, t3, t4, max;
 
 	ov0 = *timer0_ov;
-	cnt0 = TIMER_REG(0x44);
+	cnt0 = timer_cnt(0x44);
 	ov1 = timer1_overflow;
-	cnt1 = TIMER_REG(0x84);
+	cnt1 = timer_cnt(0x84);
 	ov0b = *timer0_ov;
-	cnt0b = TIMER_REG(0x44);
+	cnt0b = timer_cnt(0x44);
 	ov1b = timer1_overflow;
-	cnt1b = TIMER_REG(0x84);
+	cnt1b = timer_cnt(0x84);
 
-	max = TIMER_US(cnt1, ov1, TIMER1_PERIOD);
-	t = TIMER_US(cnt0, ov0, TIMER0_PERIOD);
-	if (t > max)
-		max = t;
-	t = TIMER_US(cnt0b, ov0b, TIMER0_PERIOD);
-	if (t > max)
-		max = t;
-	t = TIMER_US(cnt1b, ov1b, TIMER1_PERIOD);
-	if (t > max)
-		max = t;
-
+	t1 = TIMER_US(cnt0, ov0, TIMER0_PERIOD);
+	t2 = TIMER_US(cnt1, ov1, TIMER1_PERIOD);
+	max = t2;
+	if (t1 > max)
+		max = t1;
+	t3 = TIMER_US(cnt0b, ov0b, TIMER0_PERIOD);
+	if (t3 > max)
+		max = t3;
+	t4 = TIMER_US(cnt1b, ov1b, TIMER1_PERIOD);
+	if (t4 > max)
+		max = t4;
 	return max;
 }
 
