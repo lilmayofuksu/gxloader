@@ -55,6 +55,9 @@ int gxspi_flash_calc_range(struct gxspi_flash *flash, u32 *len)
 
 	jedec = flash->info->jedec_id;
 	switch (jedec >> 16) {
+	default:
+		printf("gxspi_flash_calc_range switch default, please check.\n");
+		break;
 	case 0x1c:
 	case 0x20:
 	case 0x7f:
@@ -71,20 +74,6 @@ int gxspi_flash_calc_range(struct gxspi_flash *flash, u32 *len)
 			spi_nor_read_fr(spi, &sr[1]);
 		}
 		break;
-	case 0x01:
-	case 0x0b:
-	case 0x5e:
-	case 0x68:
-	case 0x85:
-	case 0xa1:
-	case 0xba:
-	case 0xc8:
-	case 0xe0:
-	case 0xef:
-	case 0xf8:
-		sr[0] = spi_nor_read_sr(spi);
-		sr[1] = spi_nor_read_sr2(spi);
-		break;
 	case 0x9d:
 		sr[0] = spi_nor_read_sr(spi);
 		pt = flash->info->protect;
@@ -100,8 +89,19 @@ int gxspi_flash_calc_range(struct gxspi_flash *flash, u32 *len)
 		if (pt->count > 0 && pt->range[0].sr2_mask)
 			sr[1] = spi_nor_read_cr(spi);
 		break;
-	default:
-		printf("gxspi_flash_calc_range switch default, please check.\n");
+	case 0x01:
+	case 0x0b:
+	case 0x5e:
+	case 0x68:
+	case 0x85:
+	case 0xa1:
+	case 0xba:
+	case 0xc8:
+	case 0xe0:
+	case 0xef:
+	case 0xf8:
+		sr[0] = spi_nor_read_sr(spi);
+		sr[1] = spi_nor_read_sr2(spi);
 		break;
 	}
 
