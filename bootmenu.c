@@ -328,11 +328,15 @@ static void flash_download_wholebin(char *buf)
 	for (i = 0; i < table.count; i++) {
 		unsigned int start = table.tables[i].start_addr;
 		unsigned int size = table.tables[i].total_size;
+		int aligned;
 
 		if (start & 0x1ffff) {
 			printf("partition addr is not aligned. File: %s, Line: %d\n", __FILE__, 602);
+			aligned = 0;
+		} else
+			aligned = 1;
+		if (!aligned)
 			return;
-		}
 		data = buf + start;
 		sprintf(addr, "0x%x", start);
 		strncpy(name, addr, 10);
