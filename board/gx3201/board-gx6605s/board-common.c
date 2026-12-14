@@ -343,3 +343,11 @@ unsigned int DENALI_CONFIG_PHY[26]  __attribute__((section(".sram"))) = {
 	DENALI_PHY_25_DATA , // DEN_PHY_PAD_TSEL_REG         : RW : 0 : 32 :=0x00010101
 };
 
+
+void board_late_init(void)
+{
+}
+
+void board_early_init(void)
+{
+}

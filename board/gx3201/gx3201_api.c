@@ -351,11 +351,6 @@ static void gx_setup_net(void)
 
 void gx_print_allregisters(void)
 {
-	unsigned int div, cpu_fre;
-	div = *(volatile unsigned int *)(CONFIG_BASE_MMU + CONFIG_DTO_BASE + 4 * (13 - 1)) & 0x3fffffff;
-	cpu_fre = (unsigned long long)1188000000 * div / (1024 * 1024 * 1024);
-	printf("cpu freq\t: %d MHz\r\n", cpu_fre/1000000);
-	printf("memory freq\t: %d MHz\r\n", DDR_FREQUENCY_CONFIG/1000000);
 }
 
 /****************************************************
