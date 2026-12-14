@@ -110,6 +110,7 @@ COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/sflash.o   \
 	drivers/flash/spinor/sflash-gx.o
 COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/spi_nor.o
 COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/spi_nor_ops.o
+COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/gx_otp.o
 COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/spi_nor_ids.o
 COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/stubs_I1-spinor.o
 
@@ -708,3 +709,4 @@ $(SOBJS-y) : include/config.h Makefile
 
 drivers/flash/spinor/spi_nor.o: CFLAGS := $(subst -fno-strict-aliasing,,$(subst -Os,-O2,$(CFLAGS)))
 drivers/flash/spinor/spi_nor_ops.o: CFLAGS := $(subst -fno-strict-aliasing,,$(subst -Os,-O2,$(CFLAGS)))
+drivers/flash/spinor/spi_nor_ids.o: CFLAGS := $(subst -fno-strict-aliasing,,$(subst -Os,-O2,$(CFLAGS)))
