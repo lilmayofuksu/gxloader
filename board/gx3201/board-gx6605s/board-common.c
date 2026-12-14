@@ -436,11 +436,62 @@ unsigned int DENALI_CONFIG_PHY[26]  __attribute__((section(".sram"))) = {
 #define VR(a) (*(volatile unsigned int *)(a))
 extern void gx_vpu_1080p60_init(void);
 
+/* ---- boot logo -------------------------------------------------------------
+ * Flash layout (one image written from offset 0):
+ *   0x00000  loader (stage1 copies only BOOTLOADER_COPY_SIZE = 0x24000)
+ *   0x24000  logo header: "LOGO", u32 length, u32 crc32 (zlib), u32 0
+ *   0x24010  baseline JPEG, decoded by the hardware JPEG block and shown on
+ *            the VPU picture layer, scaled to the 1080p60 output
+ * No "LOGO" magic at 0x24000 (e.g. erased flash) => no logo, boot continues. */
+#define LOGO_FLASH_ADDR		0x24000
+#define LOGO_HDR_LEN		16
+#define LOGO_MAX_LEN		(0x30000 - LOGO_FLASH_ADDR - LOGO_HDR_LEN)
+/* Bitstream buffer handed to the decoder. It must not be the exact JPEG length:
+ * an odd size (0x8b29) makes the decoder flag a bitstream-buffer error (status
+ * bit 5) before reading anything (HW-verified). The vendor always passes
+ * LOGO_MAX_SIZE (1 MB) and the decoder stops at the JPEG's EOI marker. */
+#define LOGO_BS_BUF_SIZE	0x100000
+
+extern int gxflash_readdata(unsigned int addr, unsigned char *data, unsigned int len);
+extern unsigned int crc32(unsigned int crc, const char *buf, unsigned int len);
+extern int gx3201_show_jpeg_keep_vout(unsigned char *jpeg_buf, unsigned int jpeg_size,
+				      enum ypbpr_hdmi_mode_enum ypbpr_hdmi_mode);
+extern enum ypbpr_hdmi_mode_enum g_ypbpr_hdmi_mode;
+
+static void gx_logo_show(void)
+{
+	unsigned int hdr[4], crc;
+	unsigned char *buf;
+
+	gxflash_readdata(LOGO_FLASH_ADDR, (unsigned char *)hdr, LOGO_HDR_LEN);
+	if (memcmp(hdr, "LOGO", 4) != 0) {
+		printf("logo: none at flash 0x%x\n", LOGO_FLASH_ADDR);
+		return;
+	}
+	if (hdr[1] == 0 || hdr[1] > LOGO_MAX_LEN) {
+		printf("logo: bad length %u\n", hdr[1]);
+		return;
+	}
+	buf = page_malloc(LOGO_BS_BUF_SIZE);
+	if (buf == NULL) {
+		printf("logo: no memory for %u bytes\n", LOGO_BS_BUF_SIZE);
+		return;
+	}
+	gxflash_readdata(LOGO_FLASH_ADDR + LOGO_HDR_LEN, buf, hdr[1]);
+	crc = crc32(0, (const char *)buf, hdr[1]);
+	if (crc != hdr[2])
+		printf("logo: crc mismatch (got 0x%x, header 0x%x)\n", crc, hdr[2]);
+	else if (gx3201_show_jpeg_keep_vout(buf, LOGO_BS_BUF_SIZE, g_ypbpr_hdmi_mode) == 0)
+		printf("logo: shown (%u bytes)\n", hdr[1]);
+	page_free(buf);
+}
+
 void board_late_init(void)
 {
 	printf("hdmi: 1080p60 video-source init ...\n");
 	gx_vpu_1080p60_init();
 	printf("hdmi: done scan=%x\n", VR(0xa48000e4));
+	gx_logo_show();
 }
 
 void board_early_init(void)

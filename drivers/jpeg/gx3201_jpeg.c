@@ -2020,3 +2020,114 @@ void platform_show_logo(unsigned char *logo_buf, unsigned int logo_size, enum cv
 	gx3201_show_jpeg(logo_buf, logo_size, cvbs_mode, ypbpr_hdmi_mode);
 }
 
+
+/* ---------------------------------------------------------------------------
+ * gx6605s board: show a JPEG on the VPU picture (PIC) layer WITHOUT touching
+ * the video output. gx3201_show_jpeg() runs vpu_svpu_hdmi_init(), which
+ * rewrites the DVE tables and stops the 1080p60 raster that
+ * gx_vpu_1080p60_init() brought up (HW-verified). Everything else here is the
+ * vendor sequence from gx3201_show_jpeg(), with three deliberate differences:
+ *  - show_jpeg_par_init() is not called. Of what it sets, only the frame-buffer
+ *    size and bitstream fields matter here (its DVE-table choice only feeds
+ *    vpu_svpu_hdmi_init), and calling it would link in every DVE mode table,
+ *    pushing stage2 past the 0x24000 stage-1 copy size.
+ *  - the frame buffers go where the vendor formula puts them on a 64 MB board,
+ *    DRAMBASE + (64 - 25) MB = 0x92700000 (well below the loader at
+ *    0x93F60000). The vendor formula uses dram_size, which this loader never
+ *    sets (only ate/gxate.c does).
+ *  - the decode wait is bounded, so a stuck decoder cannot hang the boot.
+ * ------------------------------------------------------------------------- */
+extern void udelay(unsigned int usec);
+extern void dcache_flush(void);
+
+#define LOGO_FB_BASE		(DRAMBASE + ((64 - 25) << 20))
+#define LOGO_DECODE_TIMEOUT_US	2000000
+
+static int gx_jpeg_run_bounded(void)
+{
+	unsigned int waited;
+
+	WRITE_REG(JPEG_INT_STATUS, 0xffffffff, 32, 0);	/* clear int status */
+	WRITE_REG(JPEG_DEC_CTRL, 1, 2, 8);		/* zoom mode, as vendor */
+	dcache_flush();					/* bitstream -> DRAM */
+	WRITE_REG(JPEG_DEC_CTRL, 1, 1, 0);		/* start decode */
+	for (waited = 0; waited < LOGO_DECODE_TIMEOUT_US; waited += 10) {
+		if (READ_REG(JPEG_INT_STATUS, 1, 0))
+			return 0;			/* decode finished */
+		if (READ_REG(JPEG_INT_STATUS, 1, 3) || READ_REG(JPEG_INT_STATUS, 1, 5) ||
+		    READ_REG(JPEG_INT_STATUS, 1, 6)) {
+			printf("logo: jpeg decoder error, status 0x%x\n", READ_REG(JPEG_INT_STATUS, 32, 0));
+			return -1;
+		}
+		if (READ_REG(JPEG_INT_STATUS, 1, 9)) {	/* decoder asks for the bitstream end */
+			WRITE_REG(JPEG_BS_BUFFER_WR_PTR, (p_dec_par->bs_buffer_size) & 0xfffffff, 32, 0);
+			WRITE_REG(JPEG_INT_STATUS, 1, 1, 9);
+			WRITE_REG(JPEG_DEC_CTRL, 1, 1, 6);	/* BS_BUF_DATA_END */
+		}
+		udelay(10);
+	}
+	printf("logo: jpeg decode timed out, status 0x%x\n", READ_REG(JPEG_INT_STATUS, 32, 0));
+	return -1;
+}
+
+int gx3201_show_jpeg_keep_vout(unsigned char *jpeg_buf, unsigned int jpeg_size,
+			       enum ypbpr_hdmi_mode_enum ypbpr_hdmi_mode)
+{
+	unsigned long alloc;
+
+	switch (ypbpr_hdmi_mode) {	/* output size, as show_jpeg_par_init() */
+	case G_YPBPR_HDMI_1080I_50HZ:
+	case G_YPBPR_HDMI_1080I_60HZ:
+	case G_YPBPR_HDMI_1080P_50HZ:
+	case G_YPBPR_HDMI_1080P_60HZ:
+		p_dec_par->frame_buffer_W = 1920;
+		p_dec_par->frame_buffer_H = 1080;
+		break;
+	case G_YPBPR_HDMI_720P_50HZ:
+	case G_YPBPR_HDMI_720P_60HZ:
+		p_dec_par->frame_buffer_W = 1280;
+		p_dec_par->frame_buffer_H = 720;
+		break;
+	default:
+		printf("logo: unsupported output mode %d\n", ypbpr_hdmi_mode);
+		return -1;
+	}
+	p_dec_par->frame_buffer_stride  = p_dec_par->frame_buffer_W;
+	p_dec_par->bs_buffer_size       = jpeg_size;
+	p_dec_par->bs_buffer_start_addr = (u32)jpeg_buf;
+
+	alloc =(p_dec_par->frame_buffer_stride * p_dec_par->frame_buffer_H + 4096) / 4096 * 4096;
+	p_dec_par->frame_buffer_Y_addr  = LOGO_FB_BASE;
+	p_dec_par->frame_buffer_Cb_addr = LOGO_FB_BASE + 1 * alloc;
+	p_dec_par->frame_buffer_Cr_addr = LOGO_FB_BASE + 2 * alloc;
+	p_dec_par->extend_444_Cb_addr   = LOGO_FB_BASE + 3 * alloc;
+	p_dec_par->extend_444_Cr_addr   = LOGO_FB_BASE + 4 * alloc;
+	p_dec_par->VPU_disp_UYVY_addr   = LOGO_FB_BASE + 5 * alloc;	/* 3 * alloc long */
+
+	gx_allocate_bs_buffer(p_dec_par);
+	gx_allocate_frame_buffer(p_dec_par);
+	if (gx_jpeg_run_bounded() != 0)
+		return -1;
+
+	gx_get_jpeg_info(p_dec_par);
+	if (p_dec_par->jpeg_disp_width == 0 || p_dec_par->jpeg_disp_height == 0)
+		return -1;
+	printf("logo: decoded %dx%d\n", p_dec_par->jpeg_disp_width, p_dec_par->jpeg_disp_height);
+
+	dcache_flush();		/* drop stale lines before the CPU reads the decoder output */
+	gx_jpeg_extend_cbcr_444((void *)p_dec_par->frame_buffer_Cb_addr, (void *)p_dec_par->frame_buffer_Cr_addr,
+				(void *)p_dec_par->extend_444_Cb_addr, (void *)p_dec_par->extend_444_Cr_addr, p_dec_par);
+	gx_jpeg_UYVY((void *)p_dec_par->frame_buffer_Y_addr, (void *)p_dec_par->extend_444_Cb_addr,
+		     (void *)p_dec_par->extend_444_Cr_addr, (void *)p_dec_par->VPU_disp_UYVY_addr, p_dec_par);
+	dcache_flush();		/* UYVY frame -> DRAM before the VPU fetches it */
+
+	if (gx_jpeg_vpu_size(p_dec_par->jpeg_disp_height, p_dec_par->jpeg_disp_width,
+			     p_dec_par->frame_buffer_H, p_dec_par->frame_buffer_W,
+			     0, 0, p_dec_par->jpeg_disp_width, ypbpr_hdmi_mode) != 0) {
+		printf("logo: picture-layer scaling rejected\n");
+		return -1;
+	}
+	gx_jpeg_disp(p_dec_par->jpeg_disp_width, p_dec_par->VPU_disp_UYVY_addr,
+		     p_dec_par->jpeg_disp_height, 2);
+	return 0;
+}
