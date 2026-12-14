@@ -12,12 +12,17 @@ struct part_info {
 };
 
 struct kernel_loader {
-	/* Return true if there is a kernel contained at src */
-	int (* check_magic)(struct part_info *part);
+	/* Bytes of image header check_magic needs to see */
+	int (* header_size)(void);
 
-	/* load the kernel from the partition part to dst, return the number
-	 * of bytes copied if successful, zero if not */
-	u32 (* load_kernel)(struct part_info *part, const char *kernel_filename);
+	/* Return 0 if buf starts with this image type, -1 if not */
+	int (* check_magic)(void *buf);
+
+	/* Bytes to read for load_kernel, 0 for the whole partition */
+	int (* image_size)(void);
+
+	/* Unpack the image in buf to *dest, return 0 on failure */
+	int (* load_kernel)(unsigned long *dest, void *buf, const char *kernel_filename);
 
 	/* A brief description of the module (ie, "cramfs") */
 	char *name;
@@ -39,6 +44,9 @@ extern struct kernel_loader jffs2_load;
 extern struct kernel_loader romfs_load;
 #endif
 
-int loader_file(struct part_info *part, const char *filename);
+int loader_file(struct part_info *part, const char *filename, unsigned int offset);
+int loader_buffer(struct part_info *part, const char *filename, unsigned char *buf, unsigned int offset);
+void set_image_buf(unsigned char *buf);
+unsigned char *get_image_buf(void);
 
 #endif /* _LOAD_KERNEL_H_ */

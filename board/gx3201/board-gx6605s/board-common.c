@@ -2,157 +2,242 @@
 
 /* GX6605S uses DDR2 (extracted + live-validated from the box's own loader) */
 #include "gx6605s_ddr2.h"
+#include "gxhwlib_registers.h"
 
 #define ARRAY_MAX_COUNT	1000
 extern struct mulpin_config_s mulpin_table[];
 extern struct gpio_entry_bootloader g_gpio_table[];
 
+#define PINMUX_A	0xa030a13c
+#define PINMUX_B	0xa030a140
+#define PINMUX_C	0xa030a144
+#define PINMUX_D	0xa030a148
+#define PINMUX_CTRL	0xa030a14c
+
+#define PINMUX_SET(sel, val) do {					\
+	if ((sel) < 32)							\
+		REG_SET_CLR_BIT(PINMUX_A, (sel), (val));		\
+	else if ((sel) < 64)						\
+		REG_SET_CLR_BIT(PINMUX_B, (sel) - 32, (val));		\
+	else if ((sel) < 96)						\
+		REG_SET_CLR_BIT(PINMUX_C, (sel) - 64, (val));		\
+	else if ((sel) < 128)						\
+		REG_SET_CLR_BIT(PINMUX_D, (sel) - 96, (val));		\
+} while (0)
+
+#define PINMUX_GET(sel)							\
+	((sel) < 32 ? REG_GET_BIT(PINMUX_A, (sel)) :			\
+	 (sel) < 64 ? REG_GET_BIT(PINMUX_B, (sel) - 32) :		\
+	 (sel) < 96 ? REG_GET_BIT(PINMUX_C, (sel) - 64) :		\
+	 (sel) < 128 ? REG_GET_BIT(PINMUX_D, (sel) - 96) : 0)
+
+static int array_count;
+
 void mulpin_init(void)
 {
-	int i = 0;
-	int array_count = 0;
+	int i;
+	int pin126 = 0, pin127 = 0;
+	unsigned char b0, b1, b2, act_fun;
 
-	for(i = 0; i < ARRAY_MAX_COUNT; i++){
-		if((mulpin_table[i].side & mulpin_table[i].num & mulpin_table[i].sel0 \
-			& mulpin_table[i].sel1 & mulpin_table[i].fun) == ARRAY_END_FLAG) {
+	for (i = 0; i < ARRAY_MAX_COUNT; i++) {
+		if ((mulpin_table[i].num & mulpin_table[i].sel0 & mulpin_table[i].sel1
+			& mulpin_table[i].sel2 & mulpin_table[i].fun) == ARRAY_END_FLAG) {
 			array_count = i;
 			break;
 		}
 	}
 
-	for(i = 0; i < array_count; i++){
-		if(mulpin_table[i].fun != NOT_CONFIG){
+	for (i = 0; i < array_count; i++) {
+		if (mulpin_table[i].fun == NOT_CONFIG)
+			continue;
 
-			if(mulpin_table[i].sel0 < 32){
-				REG_SET_CLR_BIT(REG_PINMUX_PORTA, mulpin_table[i].sel0, mulpin_table[i].fun & 0x1);
-			}else if (mulpin_table[i].sel0 < 64){
-				REG_SET_CLR_BIT(REG_PINMUX_PORTB, mulpin_table[i].sel0 - 32, mulpin_table[i].fun & 0x1);
-			}else if (mulpin_table[i].sel0 < 96){
-				REG_SET_CLR_BIT(REG_PINMUX_PORTC, mulpin_table[i].sel0 - 64, mulpin_table[i].fun & 0x1);
-			}
-			if(mulpin_table[i].sel1 < 32){
-				REG_SET_CLR_BIT(REG_PINMUX_PORTA, mulpin_table[i].sel1, (mulpin_table[i].fun & 0x2) >> 1);
-			}else if (mulpin_table[i].sel1 < 64){
-				REG_SET_CLR_BIT(REG_PINMUX_PORTB, mulpin_table[i].sel1 - 32, (mulpin_table[i].fun & 0x2) >> 1);
-			}else if (mulpin_table[i].sel1 < 96){
-				REG_SET_CLR_BIT(REG_PINMUX_PORTC, mulpin_table[i].sel1 - 64, (mulpin_table[i].fun & 0x2) >> 1);
-			}
+		PINMUX_SET(mulpin_table[i].sel0, mulpin_table[i].fun & 0x1);
+		PINMUX_SET(mulpin_table[i].sel1, (mulpin_table[i].fun & 0x2) >> 1);
+		PINMUX_SET(mulpin_table[i].sel2, (mulpin_table[i].fun & 0x4) >> 2);
+
+		if (mulpin_table[i].num == 126) {
+			if (mulpin_table[i].fun == 2)
+				pin126 = 1;
+		} else if (mulpin_table[i].num == 127) {
+			if (mulpin_table[i].fun == 2)
+				pin127 = 1;
 		}
 	}
 
-/*	printf("REG_PINMUX_PORTA=0x%x.\n", *(volatile unsigned int*)REG_PINMUX_PORTA);
-	printf("REG_PINMUX_PORTB=0x%x.\n", *(volatile unsigned int*)REG_PINMUX_PORTB);
-	printf("REG_PINMUX_PORTC=0x%x.\n", *(volatile unsigned int*)REG_PINMUX_PORTC);*/
+	if (pin126 && pin127)
+		*(volatile unsigned int *)PINMUX_CTRL |= 1 << 27;
 
-	/* cmp the config fun & actual fun */
-	unsigned char lb, hb, act_fun;
-	for(i = 0; i < array_count; i++){
-		if(mulpin_table[i].fun != NOT_CONFIG){
-			act_fun = lb = hb = 0;
-			if(mulpin_table[i].sel0 < 32){
-				lb = REG_GET_BIT(REG_PINMUX_PORTA, mulpin_table[i].sel0);
-			}else if (mulpin_table[i].sel0 < 64){
-				lb = REG_GET_BIT(REG_PINMUX_PORTB, mulpin_table[i].sel0 - 32);
-			}else if (mulpin_table[i].sel0 < 96){
-				lb = REG_GET_BIT(REG_PINMUX_PORTC, mulpin_table[i].sel0 - 64);
-			}
-			if(mulpin_table[i].sel1 < 32){
-				hb = REG_GET_BIT(REG_PINMUX_PORTA, mulpin_table[i].sel1);
-			}else if (mulpin_table[i].sel1 < 64){
-				hb = REG_GET_BIT(REG_PINMUX_PORTB, mulpin_table[i].sel1 - 32);
-			}else if (mulpin_table[i].sel1 < 96){
-				hb = REG_GET_BIT(REG_PINMUX_PORTC, mulpin_table[i].sel1 - 64);
-			}
-			if((mulpin_table[i].sel0 == MULPIN_INVALID_VALUE) && (hb == 1))
-				lb = 1;
-			if(mulpin_table[i].sel1 == MULPIN_INVALID_VALUE)
-				hb = 0;
-			act_fun = (hb << 1) + lb;
-			if(act_fun != mulpin_table[i].fun){
-				printf("mulpin config error:(side=%d num=%d)config fun=%d, actual fun=%d.\n", \
-						mulpin_table[i].side, mulpin_table[i].num, mulpin_table[i].fun, act_fun);
-			}
-		}
+	for (i = 0; i < array_count; i++) {
+		if (mulpin_table[i].fun == NOT_CONFIG)
+			continue;
+
+		b0 = PINMUX_GET(mulpin_table[i].sel0);
+		b1 = PINMUX_GET(mulpin_table[i].sel1);
+		b2 = PINMUX_GET(mulpin_table[i].sel2);
+		if (mulpin_table[i].sel1 == MULPIN_INVALID_VALUE)
+			b1 = 0;
+		if (mulpin_table[i].sel2 == MULPIN_INVALID_VALUE)
+			b2 = 0;
+		act_fun = (b1 << 1) + b0 + (b2 << 2);
+		if (act_fun != mulpin_table[i].fun)
+			printf("mulpin config error:(chip_core_num=%d)config fun=%d, actual fun=%d.\n",
+					mulpin_table[i].num, mulpin_table[i].fun, act_fun);
 	}
 }
 
-#define GX_GPIO_TABLE_OFFSET        0x1c00 /* 7KB~8KB */
-
 void gpio_init(void)
 {
-	unsigned int i 				= 0;
-	unsigned int offs 			= 0;		/* 0~31 */
-	unsigned int entry_num 		= 0;
-	volatile struct gpio_register *gx_gpio_register;
-	struct gpio_table_header* sram_gpio_table_header 	= 
-		(struct gpio_table_header*)(SRAMBASE + GX_GPIO_TABLE_OFFSET);
-	struct gpio_entry_sram* sram_entry 			= 
-		(struct gpio_entry_sram*)(SRAMBASE + GX_GPIO_TABLE_OFFSET + sizeof(struct gpio_table_header));
+	unsigned int i;
+	unsigned int offs = 0;
+	unsigned int entry_num = 0;
+	unsigned int base = 0;
+	struct gpio_sram_table *sram = (struct gpio_sram_table *)GPIO_SRAM_TABLE;
+	struct gpio_entry_bootloader *sram_entry, *src;
 
-	for(i = 0; i < ARRAY_MAX_COUNT; i++){
-		if((g_gpio_table[i].vir_gpio & g_gpio_table[i].phy_gpio) == ARRAY_END_FLAG){
+	for (i = 0; i < ARRAY_MAX_COUNT; i++) {
+		if ((g_gpio_table[i].vir_gpio & g_gpio_table[i].phy_gpio) == ARRAY_END_FLAG) {
 			entry_num = i;
 			break;
 		}
 	}
 
-	/* initialize the header for later use */
-	sram_gpio_table_header->chip_type 		= 0x3201;
-	sram_gpio_table_header->entry_num 		= entry_num;
-	if(entry_num == 0)
-		sram_gpio_table_header->valid 			= 0;
+	sram->magic = GPIO_SRAM_MAGIC;
+	sram->entry_num = entry_num;
+	if (entry_num == 0)
+		sram->valid = 0;
 	else
-		sram_gpio_table_header->valid 			= 1;
+		sram->valid = 1;
 
-	/* flush all gpios as input/no irq/low level irq/no inverse mode, clearing all possible interrupts */
-	for (i = 0; i < 3; i++)
-	{
-		switch(i){
-			case 0:
-				gx_gpio_register = (volatile struct gpio_register*)(REG_BASE_gpio1);
-				break;
-			case 1:
-				gx_gpio_register = (volatile struct gpio_register*)(REG_BASE_gpio2);
-				break;
-			case 2:
-				gx_gpio_register = (volatile struct gpio_register*)(REG_BASE_gpio3);
-				break;
-			default:
-				break;
-		}
-	}
+	for (i = 0, src = g_gpio_table, sram_entry = sram->entry; i < entry_num; i++, src++, sram_entry++) {
+		memcpy(sram_entry, src, sizeof(struct gpio_entry_bootloader));
 
-	for (i = 0; i < entry_num; i++)
-	{ 
-		/* copy info into sram */
-		sram_entry[i].vir_gpio = g_gpio_table[i].vir_gpio;
-		sram_entry[i].phy_gpio = g_gpio_table[i].phy_gpio;
-
-		/* initialize gpio */
 		if (!g_gpio_table[i].config_valid)
 			continue;
 
 		if (g_gpio_table[i].phy_gpio < 32) {
-			gx_gpio_register = (volatile struct gpio_register*)(REG_BASE_gpio1);
+			base = REG_BASE_gpio1;
 			offs = g_gpio_table[i].phy_gpio;
-		} else if(g_gpio_table[i].phy_gpio < 64) {
-			gx_gpio_register = (volatile struct gpio_register*)(REG_BASE_gpio2);
+		} else if (g_gpio_table[i].phy_gpio < 64) {
+			base = REG_BASE_gpio2;
 			offs = g_gpio_table[i].phy_gpio - 32;
-		} else if(g_gpio_table[i].phy_gpio < 96) {
-			gx_gpio_register = (volatile struct gpio_register*)(REG_BASE_gpio3);
+		} else if (g_gpio_table[i].phy_gpio < 96) {
+			base = REG_BASE_gpio3;
 			offs = g_gpio_table[i].phy_gpio - 64;
 		} else
-			printf("file(%s) line(%d):gpio parameters error.\n", __FILE__, __LINE__);
+			printf("file(%s) line(%d):gpio parameters error.\n", "board/gx6605s/board-common.c", 172);
 
-		if (g_gpio_table[i].io_mode)
-		{
-			gx_gpio_register->rGPIO_EPDDR |= 1 << offs;
+		if (g_gpio_table[i].io_mode) {
+			*(volatile unsigned int *)base |= 1 << offs;
 			if (g_gpio_table[i].output_value)
-				gx_gpio_register->rGPIO_EPBSET = 1 << offs;
+				*(volatile unsigned int *)(base + 8) = 1 << offs;
 			else
-				gx_gpio_register->rGPIO_EPBCLR = 1 << offs;
+				*(volatile unsigned int *)(base + 12) = 1 << offs;
 		}
 	}
+}
+
+#define TS_CLK_REG	(*(volatile unsigned int *)0xa030a174)
+#define TS_CFG_REG	(*(volatile unsigned int *)0xa40036d4)
+
+int gx_ts_config(int ts_port, int enable, int pin_sel, int clk_pol, int valid_pol, int sync_pol, int mode)
+{
+	if (ts_port == 1) {
+		if (enable) {
+			TS_CLK_REG |= 1 << 11;
+			if (mode == 1)
+				TS_CLK_REG &= ~(1 << 14);
+			else if (mode == 0)
+				TS_CLK_REG |= 1 << 14;
+			TS_CFG_REG &= ~(7 << 24);
+			TS_CFG_REG |= pin_sel << 24;
+			TS_CFG_REG |= 1 << 9;
+		} else
+			TS_CFG_REG &= ~(1 << 9);
+		if (clk_pol)
+			TS_CFG_REG &= ~(1 << 1);
+		else
+			TS_CFG_REG |= 1 << 1;
+		if (valid_pol)
+			TS_CFG_REG &= ~(1 << 13);
+		else
+			TS_CFG_REG |= 1 << 13;
+		if (sync_pol)
+			TS_CFG_REG |= 1 << 5;
+		else
+			TS_CFG_REG &= ~(1 << 5);
+	} else if (ts_port == 2) {
+		if (enable) {
+			TS_CLK_REG |= 1 << 12;
+			if (mode == 1)
+				TS_CLK_REG &= ~(1 << 15);
+			else if (mode == 0)
+				TS_CLK_REG |= 1 << 15;
+			TS_CFG_REG &= ~(7 << 28);
+			TS_CFG_REG |= pin_sel << 28;
+			TS_CFG_REG |= 1 << 10;
+		} else
+			TS_CFG_REG &= ~(1 << 10);
+		if (clk_pol)
+			TS_CFG_REG &= ~(1 << 2);
+		else
+			TS_CFG_REG |= 1 << 2;
+		if (valid_pol)
+			TS_CFG_REG &= ~(1 << 14);
+		else
+			TS_CFG_REG |= 1 << 14;
+		if (sync_pol)
+			TS_CFG_REG |= 1 << 6;
+		else
+			TS_CFG_REG &= ~(1 << 6);
+	} else if (ts_port == 3) {
+		if (enable) {
+			TS_CLK_REG |= 1 << 13;
+			if (mode == 1)
+				TS_CLK_REG &= ~(1 << 16);
+			else if (mode == 0)
+				TS_CLK_REG |= 1 << 16;
+			TS_CFG_REG &= ~(7 << 20);
+			TS_CFG_REG |= pin_sel << 20;
+			TS_CFG_REG |= 1 << 8;
+		} else
+			TS_CFG_REG &= ~(1 << 8);
+		if (clk_pol)
+			TS_CFG_REG &= ~(1 << 0);
+		else
+			TS_CFG_REG |= 1 << 0;
+		if (valid_pol)
+			TS_CFG_REG &= ~(1 << 12);
+		else
+			TS_CFG_REG |= 1 << 12;
+		if (sync_pol)
+			TS_CFG_REG |= 1 << 4;
+		else
+			TS_CFG_REG &= ~(1 << 4);
+	} else {
+		printf("ts_port=%d not support, please input 1/2/3.\n", ts_port);
+		return -1;
+	}
+
+	return 0;
+}
+
+unsigned int g_vdac_gain0;
+unsigned int g_vdac_gain1;
+
+void gx_video_dac_init(void)
+{
+	*(volatile unsigned int *)0xa4904000 &= ~(0x1f << 25);
+	*(volatile unsigned int *)0xa4904000 |= g_vdac_gain0 << 25;
+	*(volatile unsigned int *)0xa4904000 &= ~(0x1f << 17);
+	*(volatile unsigned int *)0xa4904000 |= 0 << 17;
+	*(volatile unsigned int *)0xa4804000 &= ~(0x1f << 25);
+	*(volatile unsigned int *)0xa4804000 |= g_vdac_gain1 << 25;
+	*(volatile unsigned int *)0xa4804070 &= ~(0xff << 16);
+	*(volatile unsigned int *)0xa4804070 |= 0x10 << 16;
+	*(volatile unsigned int *)0xa4800140 = 0;
+	*(volatile unsigned int *)0xa4800144 = 0;
+	*(volatile unsigned int *)0xa4800148 = 0x10000;
+	*(volatile unsigned int *)0xa480014c = 0;
 }
 
 /* denali_config.c / h5tq2g63bfr_h9.c */
@@ -343,3 +428,11 @@ unsigned int DENALI_CONFIG_PHY[26]  __attribute__((section(".sram"))) = {
 	DENALI_PHY_25_DATA , // DEN_PHY_PAD_TSEL_REG         : RW : 0 : 32 :=0x00010101
 };
 
+
+void board_late_init(void)
+{
+}
+
+void board_early_init(void)
+{
+}
