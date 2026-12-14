@@ -104,7 +104,7 @@ COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/sflash.o   \
 	drivers/flash/spinor/sflash-gx.o
 COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/spi_nor.o
 COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/spi_nor_ops.o
-COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/gx_otp.o
+COBJS-y += drivers/flash/spinor/gx_otp.o
 COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/spi_nor_ids.o
 COBJS-$(ENABLE_SPIFLASH) += drivers/spi/spi_core.o
 COBJS-$(ENABLE_SPIFLASH) += drivers/spi/gx_spi.o
