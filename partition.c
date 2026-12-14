@@ -375,6 +375,7 @@ static int flash_partition_init(struct partition_search *search)
 	volatile int nofound = 1;
 	uint8_t  buf[V4_TABLE_SIZE] = {0,};
 	struct partition_table tmp_table;
+	uint32_t magic;
 	struct partition_table *tbl = flash_entry[flash_get_type()];
 	uint32_t offset, step;
 	int flash_size, table_search_end;
@@ -391,14 +392,14 @@ static int flash_partition_init(struct partition_search *search)
 	}
 
 	flash_size = gxflash_get_info(3);
-	table_search_end = MIN(table_search_end, flash_size);
+	table_search_end = MIN(flash_size, table_search_end);
 
 	do {
 		FLASH_LSEEK(fd, offset, SEEK_SET);
 		FLASH_READ(fd, buf, 4);
 
-		switch (char2int(buf)) {
-		case PARTITION_MAGIC:
+		magic = char2int(buf);
+		if (magic == PARTITION_MAGIC) {
 			FLASH_LSEEK(fd, offset, SEEK_SET);
 			FLASH_READ(fd, buf, V4_TABLE_SIZE);
 			if (table_read(&tmp_table, buf) == 0) {
@@ -406,10 +407,10 @@ static int flash_partition_init(struct partition_search *search)
 				nofound = 0;
 				tbl->magic = PARTITION_MAGIC;
 				tbl->table_version = 1;
-				goto found;
+				break;
 			}
-			break;
-		case PARTITION_V2_MAGIC:
+		}
+		else if (magic == PARTITION_V2_MAGIC) {
 			FLASH_LSEEK(fd, offset, SEEK_SET);
 			FLASH_READ(fd, buf, V4_TABLE_SIZE);
 			if (table_v2_read(&tmp_table, buf) == 0) {
@@ -417,10 +418,10 @@ static int flash_partition_init(struct partition_search *search)
 				nofound = 0;
 				tbl->magic = PARTITION_V2_MAGIC;
 				tbl->table_version = 2;
-				goto found;
+				break;
 			}
-			break;
-		case PARTITION_V4_MAGIC:
+		}
+		else if (magic == PARTITION_V4_MAGIC) {
 			FLASH_LSEEK(fd, offset, SEEK_SET);
 			FLASH_READ(fd, buf, V4_TABLE_SIZE);
 			if (table_v4_read(&tmp_table, buf) == 0) {
@@ -428,14 +429,12 @@ static int flash_partition_init(struct partition_search *search)
 				nofound = 0;
 				tbl->magic = PARTITION_V4_MAGIC;
 				tbl->table_version = 4;
-				goto found;
+				break;
 			}
-			break;
 		}
 
 		offset += step;
 	} while (offset < table_search_end);
-found:
 
 	if (nofound == 1) {
 		int i = 0;
@@ -447,8 +446,8 @@ found:
 				if (i == 0)
 					tbl->tables[i].start_addr = 0;
 				else
-					tbl->tables[i].start_addr = tbl->tables[i - 1].total_size + \
-						tbl->tables[i - 1].start_addr;
+					tbl->tables[i].start_addr = tbl->tables[i - 1].start_addr + \
+						tbl->tables[i - 1].total_size;
 			}
 			if (tbl->tables[i].total_size == AUTO){
 				tbl->tables[i].total_size = flash_size - tbl->tables[i].start_addr;
@@ -567,13 +566,13 @@ int partition_erase(struct partition_info *partition)
 		return -1;
 
 	sector_address = flash_erase_sector(partition->start_addr, 1) + block_size;
-	sector_end = (partition->total_size + partition->start_addr) / block_size * block_size;
+	sector_end = (partition->start_addr + partition->total_size) / block_size * block_size;
 	while (sector_address < sector_end) {
 		gxflash_eraseblock(sector_address, block_size);
 		sector_address += block_size;
 	}
 
-	sector_end = partition->total_size + partition->start_addr;
+	sector_end = partition->start_addr + partition->total_size;
 	if (sector_end / block_size * block_size != sector_end)
 		flash_erase_sector(sector_end, 0);
 
@@ -587,44 +586,43 @@ int partition_search_table(unsigned char *data, struct partition_table *tbl)
 	static int nofound = 1;
 	uint8_t  buf[V4_TABLE_SIZE] = {0,};
 	struct partition_table tmp_table;
-	unsigned char *end = data + FLASH_TABLE_SEARCH_MAX;
+	uint32_t magic;
+	unsigned char *p = data;
 
 	do {
-		memcpy(buf, data, 4);
+		memcpy(buf, p, 4);
 
-		switch (char2int(buf)) {
-		case PARTITION_MAGIC:
-			memcpy(buf, data, V4_TABLE_SIZE);
+		magic = char2int(buf);
+		if (magic == PARTITION_MAGIC) {
+			memcpy(buf, p, V4_TABLE_SIZE);
 			if (table_read(&tmp_table, buf) == 0) {
 				memcpy(tbl, &tmp_table, sizeof(struct partition_table));
 				nofound = 0;
 				tbl->table_version = 1;
-				goto found;
+				break;
 			}
-			break;
-		case PARTITION_V2_MAGIC:
-			memcpy(buf, data, V4_TABLE_SIZE);
+		}
+		else if (magic == PARTITION_V2_MAGIC) {
+			memcpy(buf, p, V4_TABLE_SIZE);
 			if (table_v2_read(&tmp_table, buf) == 0) {
 				memcpy(tbl, &tmp_table, sizeof(struct partition_table));
 				nofound = 0;
 				tbl->table_version = 2;
-				goto found;
+				break;
 			}
-			break;
-		case PARTITION_V4_MAGIC:
-			memcpy(buf, data, V4_TABLE_SIZE);
+		}
+		else if (magic == PARTITION_V4_MAGIC) {
+			memcpy(buf, p, V4_TABLE_SIZE);
 			if (table_v4_read(&tmp_table, buf) == 0) {
 				memcpy(tbl, &tmp_table, sizeof(struct partition_table));
 				nofound = 0;
 				tbl->table_version = 4;
-				goto found;
+				break;
 			}
-			break;
 		}
 
-		data++;
-	} while (data < end);
-found:
+		p++;
+	} while (p < data + FLASH_TABLE_SEARCH_MAX);
 
 	return nofound;
 }
