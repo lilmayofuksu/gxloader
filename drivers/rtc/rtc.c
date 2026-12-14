@@ -335,7 +335,7 @@ void wdt_reboot(unsigned int ms)
 static volatile unsigned int timer0_overflow;
 static volatile unsigned int timer1_overflow;
 static int timer_inited;
-volatile unsigned int *timer0_ov = &timer0_overflow;
+volatile unsigned int *const timer0_ov = &timer0_overflow;
 
 static inline unsigned int timer_cnt(unsigned int reg)
 {
