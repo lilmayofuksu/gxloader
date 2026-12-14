@@ -488,3 +488,97 @@ int gxspi_flash_otp_get_size(struct gxspi_flash *flash, u32 *size)
 	*size = otp->total_size;
 	return 0;
 }
+
+int gxspi_flash_otp_lock(struct gxspi_flash *flash)
+{
+	struct spi_device *spi = flash->spi;
+	struct gxspi_otp_info *otp = flash->info->otp;
+	u32 region;
+	u8 buf[3];
+	u8 bit;
+	int id;
+
+	if (otp == NULL)
+		return -1;
+
+	region = otp->flags & 7;
+	spi_nor_wait_till_ready(spi);
+
+	id = flash->info->jedec_id;
+	switch (id >> 16) {
+	case 0x1c:
+	case 0x20:
+		if (id == 0x204015 || id == 0x204016 || id == 0x204018)
+			goto lock_sr2;
+		if (id == 0x206017 || id == 0x206018) {
+			spi_nor_read_fr(spi, &buf[1]);
+			buf[1] |= 1 << (region + 4);
+			spi_nor_write_fr(spi, buf[1]);
+			return 0;
+		}
+		gxspi_flash_otp_mode(flash, 1);
+		buf[0] = spi_nor_read_sr(spi) | 0x80;
+		spi_nor_write_sr(spi, buf, 1, 1);
+		spi_nor_wait_till_ready(spi);
+		gxspi_flash_otp_mode(flash, 0);
+		return 0;
+	case 0x85:
+lock_sr2:
+		buf[1] = spi_nor_read_sr2(spi) | (1 << (region + 3));
+		spi_nor_write_sr(spi, &buf[1], 1, 2);
+		return 0;
+	case 0x5e:
+	case 0xe0:
+	case 0xef:
+		buf[0] = spi_nor_read_sr(spi);
+		buf[1] = spi_nor_read_sr2(spi) | (1 << (region + 3));
+		spi_nor_write_sr(spi, buf, 2, 1);
+		return 0;
+	case 0x68:
+	case 0xc8:
+		if (id == 0xc84015 || (id == 0xc84018 && flash->info->markid == 5))
+			bit = 4;
+		else
+			bit = 1 << (region + 3);
+		buf[1] = spi_nor_read_sr2(spi) | bit;
+		spi_nor_write_sr(spi, &buf[1], 1, 2);
+		return 0;
+	case 0xc2:
+	case 0xf8:
+		buf[0] = 0x2f;
+		write_enable(spi);
+		spi_write(spi, buf, 1);
+		return 0;
+	case 0x7f:
+		buf[0] = 0;
+		if (id == 0x7f9d46) {
+			flash->info->otp->total_size = 65;
+			gxspi_flash_otp_write(flash, 64, buf, 1);
+			flash->info->otp->total_size = 64;
+		}
+		return 0;
+	case 0x9d:
+		buf[0] = 0x42;
+		buf[2] = 0x48;
+		write_enable(spi);
+		spi_write_then_read(spi, &buf[2], 1, &buf[1], 1);
+		buf[1] |= 1 << (region + 4);
+		spi_write(spi, buf, 2);
+		return 0;
+	case 0x0b:
+	case 0xa1:
+		buf[0] = spi_nor_read_sr(spi);
+		buf[1] = spi_nor_read_sr2(spi);
+		id = flash->info->jedec_id;
+		if (id == 0xb4016 || id == 0xb4017 || id == 0xa12816 || id == 0xa14017 || id == 0xa14018)
+			buf[1] |= 4;
+		else if (id == 0xb4018)
+			buf[1] |= 0xc;
+		else
+			buf[1] |= 1 << (region + 2);
+		spi_nor_write_sr(spi, buf, 2, 1);
+		return 0;
+	default:
+		return -1;
+	}
+}
