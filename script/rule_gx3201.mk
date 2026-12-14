@@ -68,6 +68,7 @@ COBJS-y += common/decompress/zlib_inflate/inffast.o common/decompress/zlib_infla
 
 COBJS-$(ENABLE_TEST) += test/gxloader_test.o
 COBJS-y += stubs_A1-partition.o
+COBJS-y += stubs_E-commands.o
 COBJS-y += partition_search.o
 
 COBJS-$(ENABLE_OTA) += ota/gxota.o \
@@ -113,6 +114,8 @@ COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/spi_nor_ops.o
 COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/gx_otp.o
 COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/spi_nor_ids.o
 COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/stubs_I1-spinor.o
+COBJS-$(ENABLE_SPIFLASH) += drivers/spi/spi_core.o
+COBJS-$(ENABLE_SPIFLASH) += drivers/spi/gx_spi.o
 
 COBJS-$(ENABLE_SPINAND) += drivers/flash/spinand/spinand_lld.o \
 	drivers/flash/spinand/spinand_mtd.o
@@ -168,6 +171,9 @@ COBJS-$(ENABLE_GXDOWNLOADER_BIN) += \
 	tools/gxdownloader/gxdownloader.o \
 	tools/gxdownloader/driver/gxdownloader_compress.o \
 	tools/gxdownloader/driver/gxdownloader_flash.o
+
+COBJS-y += stubs_A2-boot.o
+COBJS-y += stubs_D-board.o
 
 ifeq ($(ENABLE_MEMORY), y)
 EXTRA-OBJS += libc/language_c_libc_stdlib_rand.o

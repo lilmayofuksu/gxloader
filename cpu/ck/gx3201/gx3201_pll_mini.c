@@ -215,3 +215,13 @@ void gx_setup_pll_mini_controller(void)
 	*(volatile unsigned int*)0x00400008 = 'U';
 }
 #endif
+
+int gx_reg_read(unsigned int addr, unsigned int mask)
+{
+	return *(volatile unsigned int *)addr;
+}
+
+void gx_reg_write(unsigned int addr, unsigned int val, unsigned int mask)
+{
+	*(volatile unsigned int *)addr = val;
+}
