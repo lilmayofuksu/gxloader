@@ -104,7 +104,7 @@ COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/sflash.o   \
 	drivers/flash/spinor/sflash-gx.o
 COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/spi_nor.o
 COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/spi_nor_ops.o
-COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/gx_otp.o
+COBJS-y += drivers/flash/spinor/gx_otp.o
 COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/spi_nor_ids.o
 COBJS-$(ENABLE_SPIFLASH) += drivers/spi/spi_core.o
 COBJS-$(ENABLE_SPIFLASH) += drivers/spi/gx_spi.o
@@ -606,6 +606,10 @@ loader.bin : loader.elf
 	@chmod a-x $@
 	@mv $@ output/
 
+# Stage1 copies only BOOTLOADER_COPY_SIZE of the image, the rest never reaches DRAM.
+CHECK_COPY_SIZE = @test $$(wc -c < $@) -le $$(($$(awk '/define BOOTLOADER_COPY_SIZE/ {print $$3}' include/copy.h))) \
+	|| { echo "$@: stage2 outgrew BOOTLOADER_COPY_SIZE"; rm -f $@; exit 1; }
+
 ifeq ($(ENABLE_CONFIG_BOOT_TOOL), y)
 GCC_EXTEND = -DSTAGE1_COUNT=1
 else
@@ -634,6 +638,7 @@ loader-nandflash.bin : loader.elf
 	@sed -e '1iAA55AA55' TEMP_FILE1 > TEMP_FILE3
 	@xxd -r -c4 -p TEMP_FILE3 > $@
 	@rm TEMP_FILE1 TEMP_FILE3
+	$(CHECK_COPY_SIZE)
 	@chmod a-x $@
 	@mv $@ output/
 	@gcc $(GCC_EXTEND) tools/loader_write.c -o loader_write
@@ -662,6 +667,7 @@ loader-sflash.bin: loader.elf
 	@sed -e '1iAA55AA55' TEMP_FILE1 > TEMP_FILE3
 	@xxd -r -c4 -p TEMP_FILE3 > $@
 	@rm TEMP_FILE1 TEMP_FILE3
+	$(CHECK_COPY_SIZE)
 	@chmod a-x $@
 	@mv $@ output/
 endif

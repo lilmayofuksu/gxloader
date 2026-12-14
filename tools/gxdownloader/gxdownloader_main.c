@@ -12,7 +12,7 @@
 #include "config.h"
 
 extern unsigned long g_start_time ;
-extern void uart_init(void);
+extern void uart_init(int baudrate, int port);
 extern void arch_init(void);
 extern unsigned char irr_init(void);
 extern int main_downloader(void);
@@ -35,7 +35,7 @@ int entry(uint32_t ddr_size)
 	heap_init((void *)heap_start, heap_end - heap_start);
 
 	/* module init */
-	uart_init();
+	uart_init(CONFIG_UART_BAUDRATE, 0);
 	arch_init();
 	gxflash_init();
 
