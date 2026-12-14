@@ -9,6 +9,8 @@ SECTIONS {
 	.text :
 	{
 		cpu/ck/gx3201/gx3201_start.o(.text*)
+		/* stage2 calls these, keep them below the extern_cmd buffer at 0x200 */
+		cpu/ck/gx3201/gx3201_pll_mini.o(.text.DTO_Config .text.gx_reg_read .text.gx_reg_write)
 		cpu/ck/gx3201/gx3201_pll_mini.o(.text*)
 		cpu/ck/gx3201/gx3201_sdram.o(.text*)
 		cpu/copy.o(.text*)
