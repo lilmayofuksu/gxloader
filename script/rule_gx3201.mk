@@ -63,6 +63,8 @@ COBJS-y += common/decompress/decompress.o         \
 	common/decompress/decompress_unlzma.o  \
 	common/decompress/decompress_unlzo.o   \
 	common/decompress/decompress_inflate.o
+COBJS-y += common/decompress/zlib.o
+COBJS-y += common/decompress/zlib_inflate/inffast.o common/decompress/zlib_inflate/inflate.o common/decompress/zlib_inflate/inftrees.o
 
 COBJS-$(ENABLE_TEST) += test/gxloader_test.o
 COBJS-y += stubs_A1-partition.o

@@ -21,21 +21,34 @@ const struct kernel_loader *loader[] = {
 
 int loader_file(struct part_info *part, const char *filename)
 {
-	int i = 0, size;
+	int i, size, ret;
+	void *buf;
 
 	for (i = 0; loader[i]; i++) {
-		if (loader[i]->check_magic(part)) {
-			if ((size = loader[i]->load_kernel(part, filename)) == 0) {
-				printf(" error loading kernel!\n");
-				return -1;
-			}
-			break;
+		size = loader[i]->header_size();
+		buf = malloc(size);
+		partition_read(part->partition, 0, buf, size);
+		ret = loader[i]->check_magic(buf);
+		free(buf);
+		if (ret != 0)
+			continue;
+
+		size = loader[i]->image_size();
+		if (size == 0)
+			size = part->partition->total_size;
+		buf = malloc(size);
+		partition_read(part->partition, 0, buf, size);
+		ret = loader[i]->load_kernel(&part->dest, buf, filename);
+		free(buf);
+		if (ret == 0) {
+			printf(" error loading kernel!\n");
+			return -1;
 		}
+		return 0;
 	}
-	if (loader[i] == NULL) {
-		printf("not find image/fs, read partition directly.\n");
-		partition_read(part->partition, 0, (void*)part->dest, part->partition->total_size);
-	}
+
+	printf("not find image/fs, read partition directly.\n");
+	partition_read(part->partition, 0, (void*)part->dest, part->partition->total_size);
 
 	return 0;
 }
