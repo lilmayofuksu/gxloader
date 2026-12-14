@@ -17,6 +17,7 @@
 #include "gxota.h"
 #include "fat.h"
 #include "usb.h"
+#include "load_kernel.h"
 
 extern int network_up(int force);
 extern void wdt_reboot(unsigned int ms);
@@ -1747,5 +1748,92 @@ stop:
 out:
 	free(buf);
 	goto stop;
+}
+
+/* bootusb: boot Linux straight from the USB stick -- nothing is written to flash.
+ * Port of gxloader_usb's boot_from_usb (sub_93F67290):
+ *   dtb -> 0x92000000; uImage -> scratch buffer -> decompress to its load
+ *   address (0x90000000); *0xA030A14C |= (1<<22)|(1<<23); dcache + icache
+ *   flush; jump to the kernel with r2 = 0x20150401 (magic), r3 = dtb.
+ * Files come from the stick's FAT partition: "uImage" and "gx6605s.dtb" by
+ * default, or: bootusb [kernel file] [dtb file]. */
+#define BOOTUSB_DTB_ADDR	0x92000000
+#define BOOTUSB_MAGIC		0x20150401
+extern void dcache_flush(void);
+extern void icache_flush(void);
+
+COMMAND(bootusb, command_bootusb, "[kernel] [dtb] -- boot linux from usb, no flashing (default uImage gx6605s.dtb). ");
+void command_bootusb(int argc, const char **argv)
+{
+	const char *kname = (argc > 1) ? argv[1] : "uImage";
+	const char *dname = (argc > 2) ? argv[2] : "gx6605s.dtb";
+	unsigned long dsize = 0, ksize = 0, dest = 0;
+	char *kbuf;
+	void (*theKernel)(unsigned int, unsigned int);
+
+	/* 1. device tree -> fixed address */
+	if (usb_cmd_init(dname, &dsize) < 0 || dsize == 0) {
+		printf("bootusb: %s not found\n", dname);
+		goto stop;
+	}
+	if (file_fat_read(dname, (void *)BOOTUSB_DTB_ADDR, dsize) == -1) {
+		printf("bootusb: read %s failed\n", dname);
+		goto stop;
+	}
+	printf("bootusb: %s -> 0x%x (%d bytes)\n", dname, BOOTUSB_DTB_ADDR, (int)dsize);
+
+	/* 2. uImage -> scratch buffer */
+	if (usb_cmd_init(kname, &ksize) < 0 || ksize == 0) {
+		printf("bootusb: %s not found\n", kname);
+		goto stop;
+	}
+	kbuf = malloc(ksize);
+	if (kbuf == NULL) {
+		printf("bootusb: malloc %d failed\n", (int)ksize);
+		goto stop;
+	}
+	if (file_fat_read(kname, kbuf, ksize) == -1) {
+		printf("bootusb: read %s failed\n", kname);
+		free(kbuf);
+		goto stop;
+	}
+	printf("bootusb: %s read (%d bytes)\n", kname, (int)ksize);
+	usb_cmd_stop();
+
+	/* 3. uImage header check, then decompress to the image's load address */
+	if (uImage_load.check_magic(kbuf) != 0) {
+		printf("bootusb: %s is not a uImage\n", kname);
+		free(kbuf);
+		return;
+	}
+	if (uImage_load.load_kernel(&dest, kbuf, kname) == 0) {
+		printf("bootusb: kernel decompress failed\n");
+		free(kbuf);
+		return;
+	}
+	free(kbuf);
+
+	/* 4. the same config poke gxloader_usb does right before the jump */
+	*(volatile unsigned int *)0xA030A14C |= (1u << 22) | (1u << 23);
+
+	/* 4b. turn off the boot logo's layer (VPU PIC_CTRL bit 0) so Linux gets a
+	 * clean display. Linux's ncfb only drives the OSD layer and never touches
+	 * PIC, and the logo buffer (0x930E7000 = phys 0x130E7000) lies inside the
+	 * ncfb framebuffer (phys 0x13000000..), so a live PIC layer shows that
+	 * memory as video: green with text streaks around the 1280x680 console
+	 * (HW-verified). Under the stock loader Linux also finds PIC_CTRL = 0x1040. */
+	*(volatile unsigned int *)0xA4800040 &= ~1u;
+
+	/* 5. push the image out of dcache and drop stale icache lines */
+	dcache_flush();
+	icache_flush();
+
+	/* 6. csky abiv1 passes arg0 in r2, arg1 in r3 */
+	printf("Let's Start the kernel (entry 0x%x, dtb 0x%x)\n", (unsigned int)dest, BOOTUSB_DTB_ADDR);
+	theKernel = (void (*)(unsigned int, unsigned int))dest;
+	theKernel(BOOTUSB_MAGIC, BOOTUSB_DTB_ADDR);
+	return;
+stop:
+	usb_cmd_stop();
 }
 #endif
