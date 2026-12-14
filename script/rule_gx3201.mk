@@ -705,6 +705,6 @@ endif
 $(COBJS-y) : include/config.h Makefile
 $(SOBJS-y) : include/config.h Makefile
 
-drivers/flash/spinor/spi_nor.o: CFLAGS := $(subst -fno-strict-aliasing,,$(subst -Os,-O2,$(CFLAGS)))
+drivers/flash/spinor/spi_nor.o: CFLAGS := $(subst -Os,-O2,$(CFLAGS))
 drivers/flash/spinor/spi_nor_ops.o: CFLAGS := $(subst -fno-strict-aliasing,,$(subst -Os,-O2,$(CFLAGS)))
-drivers/flash/spinor/spi_nor_ids.o: CFLAGS := $(subst -fno-strict-aliasing,,$(subst -Os,-O2,$(CFLAGS)))
+drivers/flash/spinor/spi_nor_ids.o: CFLAGS := $(subst -Os,-O2,$(CFLAGS))
