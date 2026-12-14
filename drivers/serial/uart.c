@@ -17,100 +17,94 @@
 #define DEFAULT_UART_STOPBITS   1	// 1 - 2
 #define DEFAULT_UART_PARITY     UART_PARITY_NONE	// none, even, odd
 
-#if defined(CONFIG_ARCH_CK)   //ckcore cpu
-extern unsigned long GX_EXT_CLOCK;
-#endif
+#define UART_CLOCK		29491200UL
 
-#if CONFIG_UART_PORT == 0
-static unsigned int g_uartbase = REG_BASE_UART0;
-#elif CONFIG_UART_PORT == 1
-static unsigned int g_uartbase = REG_BASE_UART1;
-#elif CONFIG_UART_PORT == 2
-static unsigned int g_uartbase = REG_BASE_UART2;
-#elif CONFIG_UART_PORT == 3
-static unsigned int g_uartbase = REG_BASE_UART3;
-#else
-static unsigned int g_uartbase = REG_BASE_UART0;
-#endif
+struct uart_port {
+	int id;
+	unsigned int base;
+	int index;
+	int reserved;
+};
 
-// function prototypes
-void uart_init(void);
-void uart_init_port(int baudrate);
+static struct uart_port uart_ports[] = {
+	{0, REG_BASE_UART0, 0, 0},
+	{1, REG_BASE_UART1, 1, 0},
+};
 
-void uart_putc(int ch);
-
-char *uart_gets(char *str, int maxlen, int flag);
-char *uart_getcmd(char *str);
-
-//
-// UART initialization
-//
-
-static int uart_getclkdiv(int baudrate)
+int uart_getclkdiv(int baudrate)
 {
-	int clkdiv;
+	int clkdiv, div;
 
-	clkdiv = GX_EXT_CLOCK / ((16 * baudrate) /100);
+	clkdiv = UART_CLOCK / ((16 * baudrate) / 100);
+	div = clkdiv / 100;
+	if (clkdiv % 100 <= 50)
+		div--;
 
-	//uart_printf("speed=%d, clkdiv*10=%d\n", speed, clkdiv);
-	if (clkdiv % 100 > 50)
-		clkdiv = clkdiv / 100;
-	else
-		clkdiv = clkdiv / 100 - 1;
-
-	return clkdiv;
+	return div;
 }
 
-void uart_init(void)
+static struct uart_port *uart_get_port(int id)
 {
-	uart_init_port(CONFIG_UART_BAUDRATE);
+	int i;
+
+	for (i = 0; i < 2; i++)
+		if (uart_ports[i].id == id)
+			return &uart_ports[i];
+
+	return &uart_ports[0];
 }
 
-void uart_init_port(int baudrate)
+static void uart_raw_putc(int ch, int port)
 {
-	int clkdiv;
-	clkdiv = uart_getclkdiv(baudrate);
-	__raw_writel(clkdiv, g_uartbase + UART_SCIBR);
-	__raw_writel(0x600, g_uartbase + UART_SCICR);
+	unsigned int base = uart_get_port(port)->base;
+
+	while (!(__raw_readl(base + UART_SCISR) & (0x01 << 7)));
+	__raw_writel(ch, base + UART_SCIDR);
 }
 
-void uart_reset(void)
+void uart_init(int baudrate, int port)
 {
-	uart_init_port(CONFIG_UART_BAUDRATE);
+	unsigned int base = uart_get_port(port)->base;
+	int clkdiv = uart_getclkdiv(baudrate);
+
+	__raw_writel(clkdiv, base + UART_SCIBR);
+	__raw_writel(0x600, base + UART_SCICR);
 }
 
-static inline void uart_raw_putc(int ch)
+void uart_init_port(int baudrate, int port)
 {
-	while (!(__raw_readl(g_uartbase+UART_SCISR) & (0x01 << 7)));
-	__raw_writel(ch, g_uartbase+UART_SCIDR);
+	uart_init(baudrate, port);
 }
 
-void uart_putc(int ch)
-{
-	uart_raw_putc(ch);
-}
-
-void uart_compatible_putc(int ch)
+void uart_compatible_putc(int ch, int port)
 {
 	/* If \n, also do \r, In order to compatible with the printf of Windows*/
 	if (ch == '\n')
-		uart_raw_putc('\r');
-	uart_raw_putc(ch);
+		uart_raw_putc('\r', port);
+	uart_raw_putc(ch, port);
 }
 
-int uart_getc(void)
+void uart_putc(int ch, int port)
 {
-	while (!(__raw_readl(g_uartbase + UART_SCISR) & 0x20));
-	return (__raw_readl(g_uartbase + UART_SCIDR) & 0xff);
+	uart_raw_putc(ch, port);
 }
 
-int uart_try_getc(char *c)
+int uart_getc(int port)
 {
-	if(__raw_readl(g_uartbase + UART_SCISR) & 0x20){
-		*c = (__raw_readl(g_uartbase + UART_SCIDR) & 0xff);
+	unsigned int base = uart_get_port(port)->base;
+
+	while (!(__raw_readl(base + UART_SCISR) & 0x20));
+	return (__raw_readl(base + UART_SCIDR) & 0xff);
+}
+
+int uart_try_getc(char *c, int port)
+{
+	unsigned int base = uart_get_port(port)->base;
+
+	if(__raw_readl(base + UART_SCISR) & 0x20){
+		*c = (__raw_readl(base + UART_SCIDR) & 0xff);
 		return 0;
 	}else{
 		return -1;
 	}
 }
-

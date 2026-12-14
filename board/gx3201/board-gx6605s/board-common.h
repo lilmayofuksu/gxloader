@@ -19,10 +19,10 @@ enum{
 };
 
 struct mulpin_config_s{
-	unsigned char side;
-	unsigned char num;
+	unsigned short num;
 	unsigned char sel0;
 	unsigned char sel1;
+	unsigned char sel2;
 	unsigned char fun;
 };
 
