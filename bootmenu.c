@@ -73,7 +73,7 @@ void command_bootp(int argc, const char **argv)
 		else {
 			unsigned int len;
 
-			if ((ipv4_tftp(ipaddr, g_bootconfig.tftp_port, (char *)argv[2], load_addr, &len)) == 0) {
+			if ((ipv4_tftp(ipaddr, g_bootconfig.tftp_port, TFTPOP_RRQ, (char *)argv[2], load_addr, &len)) == 0) {
 				printf("tftp finished, %s: 0x%x 0x%x\n", string_ip, len, load_addr);
 			}
 
@@ -346,7 +346,7 @@ void command_partition_download(int argc, const char **argv)
 				net_dev_up();
 			}
 
-			if ((ipv4_tftp(ipaddr, g_bootconfig.tftp_port, (char *)argv[4], addr, &len)) == 0) {
+			if ((ipv4_tftp(ipaddr, g_bootconfig.tftp_port, TFTPOP_RRQ, (char *)argv[4], addr, &len)) == 0) {
 				printf("tftp finished %s. address: 0x%x,len: %d\n", argv[4], addr, len);
 				flash_download(&argv[2], (char *)addr, len);
 			}
@@ -1089,7 +1089,7 @@ void net_tftp(int argc, const char **argv)
 			unsigned int addr = DRAMBASE;
 			unsigned int len;
 
-			if ((ipv4_tftp(ipaddr, g_bootconfig.tftp_port, (char *)argv[3], addr, &len)) == 0) {
+			if ((ipv4_tftp(ipaddr, g_bootconfig.tftp_port, TFTPOP_RRQ, (char *)argv[3], addr, &len)) == 0) {
 				printf("tftp finished, %s: 0x%x 0x%x\n", string_ip, len, addr);
 			}
 		}
