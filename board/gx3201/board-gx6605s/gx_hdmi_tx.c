@@ -1,242 +1,1506 @@
-/* gx6605s internal HDMI transmitter (MMIO 0xA4F00000) driver, 1080p60.
- * Ported from Redline gxloader_redline.elf sub_9383597C(0x21)->sub_93836EC8(cfg,0x10).
- * VERIFY each function's objdump against Redline before trusting on HW. */
+/* gx6605s internal HDMI transmitter (DesignWare HDMI @ MMIO 0xa4f00000).
+ * Readable port of xboot dw-hdmi.c (SPDX-License-Identifier: MIT,
+ * Copyright 2021 Sanpe <sanpeqf@gmail.com>), adapted for this loader.
+ * Entry: hdmi_tx_1080p60_init() -> dw_hdmi_configure(&params, 16 = CEA VIC 1080p60). */
 
-typedef unsigned char  u8;
-typedef unsigned short u16;
-typedef unsigned int   u32;
-
+typedef unsigned char  uint8_t;
+typedef unsigned short uint16_t;
+typedef unsigned int   uint32_t;
+#ifndef TRUE
+#define TRUE 1
+#define FALSE 0
+#endif
+#ifndef BIT
+#define BIT(n) (1u << (n))
+#endif
 extern void gx_timer_delay_us(unsigned int us);
 
-#define ENC 0xA4F00000u
-/* sub_93836494 */
-static void e_wb(u16 reg, u8 val){ *(volatile u8 *)(ENC + (((u32)reg & 0xffff) << 2)) = val; }
-/* sub_93836460: RMW bitfield with exact guards */
-static void e_wf(u8 val, u16 reg, u8 off, u8 width)
+enum gx6605s_hdmi_encoding { RGB = 1, YCC444 = 2, YCC422 = 3 };
+enum gx6605s_hdmi_colorimetry { ITU601 = 1, ITU709 = 2, EXTENDED_COLORIMETRY = 3 };
+
+struct gx6605s_hdmi_dtd {
+    uint8_t mCode; uint16_t mPixelRepetitionInput; uint16_t mPixelClock; uint8_t mInterlaced;
+    uint16_t mHActive; uint16_t mHBlanking; uint16_t mHBorder; uint16_t mHImageSize;
+    uint16_t mHSyncOffset; uint16_t mHSyncPulseWidth; uint8_t mHSyncPolarity;
+    uint16_t mVActive; uint16_t mVBlanking; uint16_t mVBorder; uint16_t mVImageSize;
+    uint16_t mVSyncOffset; uint16_t mVSyncPulseWidth; uint8_t mVSyncPolarity;
+};
+struct gx6605s_hdmi_params {
+    uint8_t mHdmi; enum gx6605s_hdmi_encoding mEncodingOut; enum gx6605s_hdmi_encoding mEncodingIn;
+    uint8_t mColorResolution; uint8_t mPixelRepetitionFactor; struct gx6605s_hdmi_dtd mDtd;
+    uint8_t mRgbQuantizationRange; uint8_t mPixelPackingDefaultPhase; uint8_t mColorimetry;
+    uint8_t mScanInfo; uint8_t mActiveFormatAspectRatio; uint8_t mNonUniformScaling;
+    uint8_t mExtColorimetry; uint8_t mItContent; uint16_t mEndTopBar; uint16_t mStartBottomBar;
+    uint16_t mEndLeftBar; uint16_t mStartRightBar; uint16_t mCscFilter; uint16_t mCscA[4];
+    uint16_t mCscC[4]; uint16_t mCscB[4]; uint16_t mCscScale; uint8_t mHdmiVideoFormat;
+    uint8_t m3dStructure; uint8_t m3dExtData; uint8_t mHdmiVic;
+};
+
+
+static void videoParams_Reset(struct gx6605s_hdmi_params *params)
 {
-	u8 mask; volatile u8 *p;
-	if (width == 0) return;
-	mask = (u8)(((u32)1 << width) - 1);
-	if (mask < val) return;
-	p = (volatile u8 *)(ENC + (((u32)reg & 0xffff) << 2));
-	*p = (u8)((*p & (u8)~(mask << off)) | ((val & mask) << off));
+    params->mHdmi = 0;
+    params->mEncodingOut = YCC444;
+    params->mEncodingIn = YCC444;
+    params->mColorResolution = 8;
+    params->mPixelRepetitionFactor = 0;
+    params->mRgbQuantizationRange = 0;
+    params->mPixelPackingDefaultPhase = 0;
+    params->mColorimetry = 0;
+    params->mScanInfo = 0;
+    params->mActiveFormatAspectRatio = 8;
+    params->mNonUniformScaling = 0;
+    params->mExtColorimetry = ~0;
+    params->mItContent = 0;
+    params->mEndTopBar = ~0;
+    params->mStartBottomBar = ~0;
+    params->mEndLeftBar = ~0;
+    params->mStartRightBar = ~0;
+    params->mCscFilter = 0;
+    params->mHdmiVideoFormat = 0;
+    params->m3dStructure = 0;
+    params->m3dExtData = 0;
+    params->mHdmiVic = 0;
 }
 
-static u8 HC[0x80];
-#define B(o)  (HC[(o)])
-#define H(o)  (*(volatile u16 *)&HC[(o)])
-#define W(o)  (*(volatile u32 *)&HC[(o)])
-
-/* ---- leaf field-writers (base b), verified trivial ---- */
-static void f_DB8(u16 b,u8 v){ e_wf(v,(u16)(0xB4+b),0,4); }
-static void f_DE4(u16 b,u8 v){ e_wf(v,(u16)(0xB5+b),4,4); }
-static void f_E10(u16 b,u8 v){ e_wf(v,(u16)(0xB5+b),0,4); }
-static void f_D28(u16 b,u8 v){ e_wf((u8)(v!=0),(u16)(b+0x18),2,1); }
-static void f_D4C(u16 b,u8 v){ e_wf(v,(u16)(b+4),4,3); }
-static void f_D70(u16 b,u8 v){ e_wf(v,(u16)(b+3),4,4); }
-static void f_D94(u16 b,u8 v){ e_wf(v,(u16)(b+3),0,4); }
-static void a_898(u16 b,u8 v){ e_wf(v,(u16)(b+0x19),0,2); }
-static void a_8BC(u16 b,u8 v){ e_wf(v,(u16)(b+0x19),4,2); }
-static void a_8E0(u16 b,u8 v){ e_wf(v,(u16)(b+0x1A),6,2); }
-static void a_904(u16 b,u8 v){ e_wf(v,(u16)(b+0x1A),4,2); }
-static void a_928(u16 b,u8 v){ e_wf(v,(u16)(b+0x19),6,1); }
-static void a_94C(u16 b,u8 v){ e_wf(v,(u16)(b+0x1A),0,4); }
-static void a_970(u16 b,u8 v){ e_wf((u8)(v!=0),(u16)(b+0x1B),7,1); }
-static void a_994(u16 b,u8 v){ e_wf(v,(u16)(b+0x1B),4,3); e_wf(3,(u16)(b+0x1A),6,2); }
-static void a_9D0(u16 b,u8 v){ e_wf(v,(u16)(b+0x1B),2,2); }
-static void a_9F4(u16 b,u8 v){ e_wf(v,(u16)(b+0x1B),0,2); }
-static void a_A18(u16 b,u8 v){ e_wb((u16)(b+0x1C),v); }
-static void a_A38(u16 b,u8 v){ e_wf((u8)(v!=0),(u16)(b+0x19),3,1); }
-static void a_AB8(u16 b,u8 v){ e_wf((u8)(v!=0),(u16)(b+0x19),2,1); }
-static void a_A5C(u16 b,u16 lo,u16 hi){ e_wb((u16)(b+0x1D),(u8)lo); e_wb((u16)(b+0x1E),(u8)(lo>>8)); e_wb((u16)(b+0x1F),(u8)hi); e_wb((u16)(b+0x20),(u8)(hi>>8)); }
-static void a_ADC(u16 b,u16 lo,u16 hi){ e_wb((u16)(b+0x21),(u8)lo); e_wb((u16)(b+0x22),(u8)(lo>>8)); e_wb((u16)(b+0x23),(u8)hi); e_wb((u16)(b+0x24),(u8)(hi>>8)); }
-static void a_B38(u16 b,u8 v){ e_wf(v,(u16)(0xE0+b),0,4); }
-static void h_544(u16 reg,u8 flag){ e_wf((u8)(flag==0),(u16)(reg+5),0,1); }
-static u8  h_568(u16 reg){ return (u8)(*(volatile u8 *)(ENC+((((u32)(reg+4))&0xffff)<<2)) & 1); }
-static void h_580(u16 a,u16 bb,u8 c){ u16 r=(u16)(a+0x3020); gx_timer_delay_us(100); e_wb((u16)(r+1),c); e_wb((u16)(r+2),(u8)(bb>>8)); e_wb((u16)(r+3),(u8)bb); e_wf(1,(u16)(r+6),4,1); }
-static u8  h_634(void){ if (B(0xD)!=0) return 1; return (u8)(H(0x10)!=0); }
-
-/* sub_938364A8(base,flag) -> 0x1200 block */
-static void h_4A8(u16 base,u8 flag)
+static void videoParams_SetEncodingIn(struct gx6605s_hdmi_params *params, enum gx6605s_hdmi_encoding value)
 {
-	u16 r=(u16)(base+0x1200);
-	e_wf(0,r,4,1);
-	if (flag){ e_wf(flag,r,0,1); e_wb((u16)(r+0x1B),flag); e_wb((u16)(r+0x1A),flag); e_wb((u16)(r+0x19),flag); }
-	else { e_wb((u16)(r+0x1B),0); e_wb((u16)(r+0x1A),0); e_wb((u16)(r+0x19),0xff); e_wf(flag,r,0,1); }
+    params->mEncodingIn = value;
 }
 
-/* sub_93836648 CSC. For 1080p60 we reach [8]!=[4], [4]==0, [0x34]==1 branch. */
-static void h_648(void)
+static void videoParams_SetEncodingOut(struct gx6605s_hdmi_params *params, enum gx6605s_hdmi_encoding value)
 {
-	if (W(8) == W(4)) {                 /* identity */
-		int i; u16 r;
-		for (i=0;i<4;i++){ r=(u16)(0x44+i*2); H(r)=0; H((u16)(r+0x10))=0; H((u16)(r+8))=0; }
-		H(0x44)=0x2400; H(0x56)=0x2000; H(0x50)=0x2000; H(0x4A)=0x7FDA; B(0x5C)=1; return;
-	}
-	if (W(4)==0) {
-		if (B(0x34)==1){
-			H(0x44)=0x2400; H(0x46)=0x6926; H(0x48)=0x74FD; H(0x4A)=0x00E8;
-			H(0x54)=0x2400; H(0x56)=0x2CDD; H(0x58)=0;      H(0x5A)=0x7E74;
-			H(0x4C)=0x2400; H(0x4E)=0;      H(0x50)=0x38B4; H(0x52)=0x7E15; B(0x5C)=1; return;
-		}
-		/* [0x34]==2 (0x938366f4): BT.601-ish set */
-		H(0x44)=0x2400; H(0x46)=0x7106; H(0x48)=0x7A02; H(0x4A)=0x0081;
-		H(0x54)=0x2400; H(0x56)=0x3264; H(0x58)=0;      H(0x5A)=0x7E47;
-		H(0x4C)=0x2400; H(0x4E)=0;      H(0x50)=0x3B61; H(0x52)=0x7DFF; B(0x5C)=1; return;
-	}
-	/* [4]!=0 path (0x93836758): [0x34]==1 / ==2 */
-	if (B(0x34)==1){
-		H(0x44)=0x2591; H(0x46)=0x1322; H(0x48)=0x074B; H(0x4A)=0x2000;
-		H(0x54)=0x6535; H(0x56)=0x2000; H(0x58)=0x7ACC; H(0x5A)=0x0200;
-		H(0x4C)=0x6ACD; H(0x4E)=0x7534; B(0x5C)=1; return;
-	}
-	H(0x44)=0x2DC5; H(0x46)=0x0D9B; H(0x48)=0x049E; H(0x4A)=0x2000;
-	H(0x54)=0x62F0; H(0x56)=0x2000; H(0x58)=0x7D11; H(0x5A)=0x0200;
-	H(0x4C)=0x6756; H(0x4E)=0x78AB; H(0x50)=0; H(0x52)=0; B(0x5C)=1;
+    params->mEncodingOut = value;
 }
 
-/* sub_93836B64(base=0, struct). Audio/CSC-enable/packet. b = reg base per group. */
-static void h_B64(void)
+static void videoParams_SetColorResolution(struct gx6605s_hdmi_params *params, uint8_t value)
 {
-	u16 b;
-	/* sub_93836898 color input/output: Redline sub_93836B64 head computes r3 from [4] */
-	/* color group @0xC00 */
-	b = (u16)(0xC00 + 0);
-	a_8BC(b, (u8)B(0x35));
-	/* audio N/CTS/layout @0x1100 (base 0x1100) */
-	b = (u16)(0x1100 + 0);
-	a_904(b, (u8)B(0x39));
-	a_94C(b, (u8)B(0x3A));
-	a_970(b, (u8)(B(0x33)!=1));   /* approx; see caveats */
-	a_9D0(b, (u8)B(0x32));
-	a_9F4(b, (u8)B(0x37));
-	/* AVmute/packets */
-	a_A18(b, (u8)(((B(0x3D)+1)*(H(0x10)+1))-1));
+    params->mColorResolution = value;
 }
 
-/* sub_93836E3C(base=0, struct) -> TMDS block */
-static void h_E3C(void)
+static void videoParams_SetDtd(struct gx6605s_hdmi_params *params, struct gx6605s_hdmi_dtd *dtd)
 {
-	u16 b = 0x1000;
-	f_DB8(b,1); f_DE4(b,1); f_E10(b,1);
-	f_D28(b,(u8)(B(0x33)==1?0:1));
-	b = 0x1100;
-	f_D4C(b,0); f_D70(b,1); f_D94(b,1);
-	h_B64();
+    params->mDtd = *dtd;
+}
+
+static void videoParams_SetHdmi(struct gx6605s_hdmi_params *params, uint8_t value)
+{
+    params->mHdmi = value;
+}
+
+static void videoParams_SetColorimetry(struct gx6605s_hdmi_params *params, uint8_t value)
+{
+    params->mColorimetry = value;
+}
+
+static int dtd_Fill(struct gx6605s_hdmi_dtd *dtd, uint8_t code)
+{
+    dtd->mCode = code;
+    dtd->mHBorder = 0;
+    dtd->mVBorder = 0;
+    dtd->mPixelRepetitionInput = 0;
+    dtd->mHImageSize = 16;
+    dtd->mVImageSize = 9;
+
+    switch (code)
+    {
+    case 2: /* 720x480p @ 59.94/60Hz 4:3 */
+        dtd->mHImageSize = 4;
+        dtd->mVImageSize = 3;
+        dtd->mHActive = 720;
+        dtd->mVActive = 480;
+        dtd->mHBlanking = 138;
+        dtd->mVBlanking = 45;
+        dtd->mHSyncOffset = 16;
+        dtd->mVSyncOffset = 9;
+        dtd->mHSyncPulseWidth = 62;
+        dtd->mVSyncPulseWidth = 6;
+        dtd->mHSyncPolarity = dtd->mVSyncPolarity = 0;
+        dtd->mInterlaced = 0;
+        dtd->mPixelClock = 2700;
+        break;
+    case 4: /* 1280x720p @ 59.94/60Hz 16:9 */
+        dtd->mHActive = 1280;
+        dtd->mVActive = 720;
+        dtd->mHBlanking = 370;
+        dtd->mVBlanking = 30;
+        dtd->mHSyncOffset = 110;
+        dtd->mVSyncOffset = 5;
+        dtd->mHSyncPulseWidth = 40;
+        dtd->mVSyncPulseWidth = 5;
+        dtd->mHSyncPolarity = dtd->mVSyncPolarity = 0;
+        dtd->mInterlaced = 0;
+        dtd->mPixelClock = 7425;
+        break;
+    case 5: /* 1920x1080i @ 59.94/60Hz 16:9 */
+        dtd->mHActive = 1920;
+        dtd->mVActive = 540;
+        dtd->mHBlanking = 280;
+        dtd->mVBlanking = 22;
+        dtd->mHSyncOffset = 88;
+        dtd->mVSyncOffset = 2;
+        dtd->mHSyncPulseWidth = 44;
+        dtd->mVSyncPulseWidth = 5;
+        dtd->mHSyncPolarity = dtd->mVSyncPolarity = 0;
+        dtd->mInterlaced = 1;
+        dtd->mPixelClock = 7425;
+        break;
+    case 6: /* 720(1440)x480i @ 59.94/60Hz 4:3 */
+        dtd->mHImageSize = 4;
+        dtd->mVImageSize = 3;
+        dtd->mHActive = 1440;
+        dtd->mVActive = 240;
+        dtd->mHBlanking = 276;
+        dtd->mVBlanking = 22;
+        dtd->mHSyncOffset = 38;
+        dtd->mVSyncOffset = 4;
+        dtd->mHSyncPulseWidth = 124;
+        dtd->mVSyncPulseWidth = 3;
+        dtd->mHSyncPolarity = dtd->mVSyncPolarity = 0;
+        dtd->mInterlaced = 1;
+        dtd->mPixelClock = 2700;
+        dtd->mPixelRepetitionInput = 1;
+        break;
+    case 16: /* 1920x1080p @ 59.94/60Hz 16:9 */
+        dtd->mHActive = 1920;
+        dtd->mVActive = 1080;
+        dtd->mHBlanking = 280;
+        dtd->mVBlanking = 45;
+        dtd->mHSyncOffset = 88;
+        dtd->mVSyncOffset = 4;
+        dtd->mHSyncPulseWidth = 44;
+        dtd->mVSyncPulseWidth = 5;
+        dtd->mHSyncPolarity = dtd->mVSyncPolarity = 0;
+        dtd->mInterlaced = 0;
+        dtd->mPixelClock = 14850;
+        break;
+    case 17: /* 720x576p @ 50Hz 4:3 */
+        dtd->mHImageSize = 4;
+        dtd->mVImageSize = 3;
+        dtd->mHActive = 720;
+        dtd->mVActive = 576;
+        dtd->mHBlanking = 144;
+        dtd->mVBlanking = 49;
+        dtd->mHSyncOffset = 12;
+        dtd->mVSyncOffset = 5;
+        dtd->mHSyncPulseWidth = 64;
+        dtd->mVSyncPulseWidth = 5;
+        dtd->mHSyncPolarity = dtd->mVSyncPolarity = 0;
+        dtd->mInterlaced = 0;
+        dtd->mPixelClock = 2700;
+        break;
+    case 19: /* 1280x720p @ 50Hz 16:9 */
+        dtd->mHActive = 1280;
+        dtd->mVActive = 720;
+        dtd->mHBlanking = 700;
+        dtd->mVBlanking = 30;
+        dtd->mHSyncOffset = 440;
+        dtd->mVSyncOffset = 5;
+        dtd->mHSyncPulseWidth = 40;
+        dtd->mVSyncPulseWidth = 5;
+        dtd->mHSyncPolarity = dtd->mVSyncPolarity = 0;
+        dtd->mInterlaced = 0;
+        dtd->mPixelClock = 7425;
+        break;
+    case 20: /* 1920x1080i @ 50Hz 16:9 */
+        dtd->mHActive = 1920;
+        dtd->mVActive = 540;
+        dtd->mHBlanking = 720;
+        dtd->mVBlanking = 22;
+        dtd->mHSyncOffset = 528;
+        dtd->mVSyncOffset = 2;
+        dtd->mHSyncPulseWidth = 44;
+        dtd->mVSyncPulseWidth = 5;
+        dtd->mHSyncPolarity = dtd->mVSyncPolarity = 0;
+        dtd->mInterlaced = 1;
+        dtd->mPixelClock = 7425;
+        break;
+    case 21: /* 720(1440)x576i @ 50Hz 4:3 */
+        dtd->mHImageSize = 4;
+        dtd->mVImageSize = 3;
+        dtd->mHActive = 1440;
+        dtd->mVActive = 288;
+        dtd->mHBlanking = 288;
+        dtd->mVBlanking = 24;
+        dtd->mHSyncOffset = 24;
+        //dtd->mVSyncOffset = 2;
+        dtd->mVSyncOffset = 1;
+        dtd->mHSyncPulseWidth = 126;
+        dtd->mVSyncPulseWidth = 3;
+        dtd->mHSyncPolarity = dtd->mVSyncPolarity = 0;
+        dtd->mInterlaced = 1;
+        dtd->mPixelClock = 2700;
+        dtd->mPixelRepetitionInput = 1;
+        break;
+    case 31: /* 1920x1080p @ 50Hz 16:9 */
+        dtd->mHActive = 1920;
+        dtd->mVActive = 1080;
+        dtd->mHBlanking = 720;
+        dtd->mVBlanking = 45;
+        dtd->mHSyncOffset = 528;
+        dtd->mVSyncOffset = 4;
+        dtd->mHSyncPulseWidth = 44;
+        dtd->mVSyncPulseWidth = 5;
+        dtd->mHSyncPolarity = dtd->mVSyncPolarity = 0;
+        dtd->mInterlaced = 0;
+        dtd->mPixelClock = 14850;
+        break;
+    default:
+        dtd->mCode = -1;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+static uint8_t access_Read(uint16_t addr)
+{
+    return *(volatile uint8_t *)((uint32_t)(addr << 2) + 0xa4f00000);
+}
+
+static void access_Write(uint8_t data, uint16_t addr)
+{
+    *(volatile uint8_t *)((uint32_t)(addr << 2) + 0xa4f00000) = data;
+}
+
+static void access_CoreWrite(uint8_t data, uint16_t addr, uint8_t shift, uint8_t width)
+{
+    uint8_t temp = 0;
+    uint8_t mask = 0;
+    if (width <= 0) {
+        return;
+    }
+    mask = BIT(width) - 1;
+    if (data > mask) {
+        return;
+    }
+    temp = access_Read(addr);
+    temp &= ~(mask << shift);
+    temp |= (data & mask) << shift;
+    access_Write(temp, addr);
+}
+
+static void access_CoreWriteByte(uint8_t data, uint16_t addr)
+{
+    access_Write(data, addr);
+}
+
+static uint8_t videoParams_GetHdmi(struct gx6605s_hdmi_params *params)
+{
+    return params->mHdmi;
+}
+
+static uint16_t dtd_GetPixelRepetitionInput(const struct gx6605s_hdmi_dtd *dtd)
+{
+    return dtd->mPixelRepetitionInput;
+}
+
+static int videoParams_IsPixelRepetition(struct gx6605s_hdmi_params *params)
+{
+    return params->mPixelRepetitionFactor > 0 || dtd_GetPixelRepetitionInput(
+            &(params->mDtd)) > 0;
+}
+
+/* register offsets */
+#define FC_DBGFORCE  0x00
+#define FC_DBGTMDS0  0x19
+#define FC_DBGTMDS1  0x1A
+#define FC_DBGTMDS2  0x1B
+static void halFrameComposerDebug_ForceAudio(uint16_t baseAddr, uint8_t bit)
+{
+    access_CoreWrite(bit, baseAddr + FC_DBGFORCE, 4, 1);
+}
+
+static void halFrameComposerDebug_ForceVideo(uint16_t baseAddr, uint8_t bit)
+{
+    /* avoid glitches */
+    if (bit != 0)
+    {
+        access_CoreWriteByte(bit ? 0x00 : 0x00, baseAddr + FC_DBGTMDS2); /* R */
+        access_CoreWriteByte(bit ? 0x00 : 0x00, baseAddr + FC_DBGTMDS1); /* G */
+        access_CoreWriteByte(bit ? 0xFF : 0x00, baseAddr + FC_DBGTMDS0); /* B */
+        access_CoreWrite(bit, baseAddr + FC_DBGFORCE, 0, 1);
+    }
+    else
+    {
+        access_CoreWrite(bit, baseAddr + FC_DBGFORCE, 0, 1);
+        access_CoreWriteByte(bit ? 0x00 : 0x00, baseAddr + FC_DBGTMDS2); /* R */
+        access_CoreWriteByte(bit ? 0x00 : 0x00, baseAddr + FC_DBGTMDS1); /* G */
+        access_CoreWriteByte(bit ? 0xFF : 0x00, baseAddr + FC_DBGTMDS0); /* B */
+    }
+}
+
+#define TX_BASE_ADDR  0x0200
+#define VP_BASE_ADDR  0x0800
+#define FC_BASE_ADDR  0x1000
+#define MC_BASE_ADDR  0x4000
+#define CSC_BASE_ADDR  0x4100
+static int video_ForceOutput(uint16_t baseAddr, uint8_t force)
+{
+    halFrameComposerDebug_ForceAudio(baseAddr + FC_BASE_ADDR + 0x0200,
+            0);
+    halFrameComposerDebug_ForceVideo(baseAddr + FC_BASE_ADDR + 0x0200,
+            force);
+    return TRUE;
+}
+
+
+/* register offsets */
+#define FC_INVIDCONF  0x00
+#define FC_INHACTV0  0x01
+#define FC_INHACTV1  0x02
+#define FC_INHBLANK0  0x03
+#define FC_INHBLANK1  0x04
+#define FC_INVACTV0  0x05
+#define FC_INVACTV1  0x06
+#define FC_INVBLANK  0x07
+#define FC_HSYNCINDELAY0  0x08
+#define FC_HSYNCINDELAY1  0x09
+#define FC_HSYNCINWIDTH0  0x0A
+#define FC_HSYNCINWIDTH1  0x0B
+#define FC_VSYNCINDELAY  0x0C
+#define FC_VSYNCINWIDTH  0x0D
+#define FC_CTRLDUR  0x11
+#define FC_EXCTRLDUR  0x12
+#define FC_EXCTRLSPAC  0x13
+#define FC_CH0PREAM  0x14
+#define FC_CH1PREAM  0x15
+#define FC_CH2PREAM  0x16
+#define FC_PRCONF  0xE0
+
+static void halFrameComposerVideo_HdcpKeepout(uint16_t baseAddr, uint8_t bit)
+{
+    access_CoreWrite(bit, (baseAddr + FC_INVIDCONF), 7, 1);
+}
+
+static void halFrameComposerVideo_VSyncPolarity(uint16_t baseAddr, uint8_t bit)
+{
+    access_CoreWrite(bit, (baseAddr + FC_INVIDCONF), 6, 1);
+}
+
+static uint8_t dtd_GetVSyncPolarity(const struct gx6605s_hdmi_dtd *dtd)
+{
+    return dtd->mVSyncPolarity;
+}
+
+static void halFrameComposerVideo_HSyncPolarity(uint16_t baseAddr, uint8_t bit)
+{
+    access_CoreWrite(bit, (baseAddr + FC_INVIDCONF), 5, 1);
+}
+
+static void halFrameComposerVideo_DataEnablePolarity(uint16_t baseAddr, uint8_t bit)
+{
+    access_CoreWrite(bit, (baseAddr + FC_INVIDCONF), 4, 1);
+}
+
+static void halFrameComposerVideo_DviOrHdmi(uint16_t baseAddr, uint8_t bit)
+{
+    /* 1: HDMI; 0: DVI */
+    access_CoreWrite(bit, (baseAddr + FC_INVIDCONF), 3, 1);
+}
+
+static void halFrameComposerVideo_VBlankOsc(uint16_t baseAddr, uint8_t bit)
+{
+    access_CoreWrite(bit, (baseAddr + FC_INVIDCONF), 1, 1);
+}
+
+static void halFrameComposerVideo_Interlaced(uint16_t baseAddr, uint8_t bit)
+{
+    access_CoreWrite(bit, (baseAddr + FC_INVIDCONF), 0, 1);
+}
+
+static uint8_t dtd_GetInterlaced(const struct gx6605s_hdmi_dtd *dtd)
+{
+    return dtd->mInterlaced;
+}
+
+static void halFrameComposerVideo_VActive(uint16_t baseAddr, uint16_t value)
+{
+    /* 11-bit width */
+    access_CoreWriteByte((uint8_t) (value), (baseAddr + FC_INVACTV0));
+    access_CoreWrite((uint8_t) (value >> 8), (baseAddr + FC_INVACTV1), 0, 4);
+}
+
+static uint16_t dtd_GetVActive(const struct gx6605s_hdmi_dtd *dtd)
+{
+    return dtd->mVActive;
+}
+
+static uint16_t dtd_GetVBlanking(const struct gx6605s_hdmi_dtd *dtd)
+{
+    return dtd->mVBlanking;
+}
+
+static void halFrameComposerVideo_HActive(uint16_t baseAddr, uint16_t value)
+{
+    /* 12-bit width */
+    access_CoreWriteByte((uint8_t) (value), (baseAddr + FC_INHACTV0));
+    access_CoreWrite((uint8_t) (value >> 8), (baseAddr + FC_INHACTV1), 0, 5);
+}
+
+static void halFrameComposerVideo_HBlank(uint16_t baseAddr, uint16_t value)
+{
+    /* 10-bit width */
+    access_CoreWriteByte((uint8_t) (value), (baseAddr + FC_INHBLANK0));
+    access_CoreWrite((uint8_t) (value >> 8), (baseAddr + FC_INHBLANK1), 0, 5);
+}
+
+static void halFrameComposerVideo_VBlank(uint16_t baseAddr, uint16_t value)
+{
+    /* 8-bit width */
+    access_CoreWriteByte((uint8_t) (value), (baseAddr + FC_INVBLANK));
+}
+
+static void halFrameComposerVideo_HSyncEdgeDelay(uint16_t baseAddr, uint16_t value)
+{
+    /* 11-bit width */
+    access_CoreWriteByte((uint8_t) (value), (baseAddr + FC_HSYNCINDELAY0));
+    access_CoreWrite((uint8_t) (value >> 8), (baseAddr + FC_HSYNCINDELAY1), 0, 4);
+}
+
+static uint16_t dtd_GetHSyncOffset(const struct gx6605s_hdmi_dtd *dtd)
+{
+    return dtd->mHSyncOffset;
+}
+
+static void halFrameComposerVideo_HSyncPulseWidth(uint16_t baseAddr, uint16_t value)
+{
+    /* 9-bit width */
+    access_CoreWriteByte((uint8_t) (value), (baseAddr + FC_HSYNCINWIDTH0));
+    access_CoreWrite((uint8_t) (value >> 8), (baseAddr + FC_HSYNCINWIDTH1), 0, 1);
+}
+
+static uint16_t dtd_GetHSyncPulseWidth(const struct gx6605s_hdmi_dtd *dtd)
+{
+    return dtd->mHSyncPulseWidth;
+}
+
+static void halFrameComposerVideo_VSyncEdgeDelay(uint16_t baseAddr, uint16_t value)
+{
+    /* 8-bit width */
+    access_CoreWriteByte((uint8_t) (value), (baseAddr + FC_VSYNCINDELAY));
+}
+
+static uint16_t dtd_GetVSyncOffset(const struct gx6605s_hdmi_dtd *dtd)
+{
+    return dtd->mVSyncOffset;
+}
+
+static void halFrameComposerVideo_VSyncPulseWidth(uint16_t baseAddr, uint16_t value)
+{
+    access_CoreWrite((uint8_t) (value), (baseAddr + FC_VSYNCINWIDTH), 0, 6);
+}
+
+static uint16_t dtd_GetVSyncPulseWidth(const struct gx6605s_hdmi_dtd *dtd)
+{
+    return dtd->mVSyncPulseWidth;
+}
+
+static void halFrameComposerVideo_ControlPeriodMinDuration(uint16_t baseAddr, uint8_t value)
+{
+    access_CoreWriteByte(value, (baseAddr + FC_CTRLDUR));
+}
+
+static void halFrameComposerVideo_ExtendedControlPeriodMinDuration(uint16_t baseAddr,
+        uint8_t value)
+{
+    access_CoreWriteByte(value, (baseAddr + FC_EXCTRLDUR));
+}
+
+static void halFrameComposerVideo_ExtendedControlPeriodMaxSpacing(uint16_t baseAddr,
+        uint8_t value)
+{
+    access_CoreWriteByte(value, (baseAddr + FC_EXCTRLSPAC));
+}
+
+static void halFrameComposerVideo_PreambleFilter(uint16_t baseAddr, uint8_t value,
+        unsigned channel)
+{
+    if (channel == 0)
+        access_CoreWriteByte(value, (baseAddr + FC_CH0PREAM));
+    else if (channel == 1)
+        access_CoreWrite(value, (baseAddr + FC_CH1PREAM), 0, 6);
+    else if (channel == 2)
+        access_CoreWrite(value, (baseAddr + FC_CH2PREAM), 0, 6);
+    else
+        ;//LOG("invalid channel number: %d\r\n", channel);
+}
+
+static void halFrameComposerVideo_PixelRepetitionInput(uint16_t baseAddr, uint8_t value)
+{
+    access_CoreWrite(value, (baseAddr + FC_PRCONF), 4, 4);
+}
+
+static struct gx6605s_hdmi_dtd* videoParams_GetDtd(struct gx6605s_hdmi_params *params)
+{
+    return &(params->mDtd);
+}
+
+static uint8_t dtd_GetHSyncPolarity(const struct gx6605s_hdmi_dtd *dtd)
+{
+    return dtd->mHSyncPolarity;
+}
+
+static uint16_t dtd_GetHActive(const struct gx6605s_hdmi_dtd *dtd)
+{
+    return dtd->mHActive;
+}
+
+static uint16_t dtd_GetHBlanking(const struct gx6605s_hdmi_dtd *dtd)
+{
+    return dtd->mHBlanking;
+}
+
+static int video_FrameComposer(uint16_t baseAddr, struct gx6605s_hdmi_params *params, uint8_t dataEnablePolarity, uint8_t hdcp)
+{
+    const struct gx6605s_hdmi_dtd *dtd = videoParams_GetDtd(params);
+    uint16_t i = 0;
+
+    /* HDCP support was checked previously */
+    halFrameComposerVideo_HdcpKeepout(baseAddr + FC_BASE_ADDR, hdcp);
+    halFrameComposerVideo_VSyncPolarity(baseAddr + FC_BASE_ADDR,
+            dtd_GetVSyncPolarity(dtd));
+    halFrameComposerVideo_HSyncPolarity(baseAddr + FC_BASE_ADDR,
+            dtd_GetHSyncPolarity(dtd));
+    halFrameComposerVideo_DataEnablePolarity(baseAddr + FC_BASE_ADDR,
+            dataEnablePolarity);
+    halFrameComposerVideo_DviOrHdmi(baseAddr + FC_BASE_ADDR,
+            videoParams_GetHdmi(params));
+    halFrameComposerVideo_VBlankOsc(baseAddr + FC_BASE_ADDR,
+            dtd_GetInterlaced(dtd));
+    halFrameComposerVideo_Interlaced(baseAddr + FC_BASE_ADDR,
+            dtd_GetInterlaced(dtd));
+    halFrameComposerVideo_VActive(baseAddr + FC_BASE_ADDR,
+            dtd_GetVActive(dtd));
+    halFrameComposerVideo_HActive(baseAddr + FC_BASE_ADDR,
+            dtd_GetHActive(dtd));
+    halFrameComposerVideo_HBlank(baseAddr + FC_BASE_ADDR,
+            dtd_GetHBlanking(dtd));
+    halFrameComposerVideo_VBlank(baseAddr + FC_BASE_ADDR,
+            dtd_GetVBlanking(dtd));
+    halFrameComposerVideo_HSyncEdgeDelay(baseAddr + FC_BASE_ADDR,
+            dtd_GetHSyncOffset(dtd));
+    halFrameComposerVideo_HSyncPulseWidth(baseAddr + FC_BASE_ADDR,
+            dtd_GetHSyncPulseWidth(dtd));
+    halFrameComposerVideo_VSyncEdgeDelay(baseAddr + FC_BASE_ADDR,
+            dtd_GetVSyncOffset(dtd));
+    halFrameComposerVideo_VSyncPulseWidth(baseAddr + FC_BASE_ADDR,
+            dtd_GetVSyncPulseWidth(dtd));
+    halFrameComposerVideo_ControlPeriodMinDuration(baseAddr
+            + FC_BASE_ADDR, 12);
+    halFrameComposerVideo_ExtendedControlPeriodMinDuration(baseAddr
+            + FC_BASE_ADDR, 32);
+    /* spacing < 256^2 * config / tmdsClock, spacing <= 50ms
+     * worst case: tmdsClock == 25MHz => config <= 19
+     */
+    halFrameComposerVideo_ExtendedControlPeriodMaxSpacing(baseAddr
+            + FC_BASE_ADDR, 1);
+    for (i = 0; i < 3; i++)
+        halFrameComposerVideo_PreambleFilter(baseAddr + FC_BASE_ADDR,
+                (i + 1) * 11, i);
+    halFrameComposerVideo_PixelRepetitionInput(
+            baseAddr + FC_BASE_ADDR, dtd_GetPixelRepetitionInput(dtd)
+                    + 1);
+    return TRUE;
+}
+
+static enum gx6605s_hdmi_encoding videoParams_GetEncodingOut(struct gx6605s_hdmi_params *params)
+{
+    return params->mEncodingOut;
+}
+
+static uint8_t videoParams_GetColorResolution(struct gx6605s_hdmi_params *params)
+{
+    return params->mColorResolution;
+}
+
+/* register offsets */
+#define VP_PR_CD  0x01
+#define VP_STUFF  0x02
+#define VP_REMAP  0x03
+#define VP_CONF  0x04
+
+static void halVideoPacketizer_PixelRepetitionFactor(uint16_t baseAddr, uint8_t value)
+{
+    /* desired factor */
+    access_CoreWrite(value, (baseAddr + VP_PR_CD), 0, 4);
+    /* enable stuffing */
+    access_CoreWrite(1, (baseAddr + VP_STUFF), 0, 1);
+    /* enable block */
+    access_CoreWrite((value > 1) ? 1 : 0, (baseAddr + VP_CONF), 4, 1);
+    /* bypass block */
+    access_CoreWrite((value > 1) ? 0 : 1, (baseAddr + VP_CONF), 2, 1);
+}
+
+static uint8_t videoParams_GetPixelRepetitionFactor(struct gx6605s_hdmi_params *params)
+{
+    return params->mPixelRepetitionFactor;
+}
+
+static void halVideoPacketizer_ColorDepth(uint16_t baseAddr, uint8_t value)
+{
+    /* color depth */
+    access_CoreWrite(value, (baseAddr + VP_PR_CD), 4, 4);
+}
+
+static void halVideoPacketizer_PixelPackingDefaultPhase(uint16_t baseAddr, uint8_t bit)
+{
+    access_CoreWrite(bit, (baseAddr + VP_STUFF), 5, 1);
+}
+
+static uint8_t videoParams_GetPixelPackingDefaultPhase(struct gx6605s_hdmi_params *params)
+{
+    return params->mPixelPackingDefaultPhase;
+}
+
+static void halVideoPacketizer_Ycc422RemapSize(uint16_t baseAddr, uint8_t value)
+{
+    access_CoreWrite(value, (baseAddr + VP_REMAP), 0, 2);
+}
+
+static void halVideoPacketizer_OutputSelector(uint16_t baseAddr, uint8_t value)
+{
+    if (value == 0)
+    { /* pixel packing */
+        access_CoreWrite(0, (baseAddr + VP_CONF), 6, 1);
+        /* enable pixel packing */
+        access_CoreWrite(1, (baseAddr + VP_CONF), 5, 1);
+        access_CoreWrite(0, (baseAddr + VP_CONF), 3, 1);
+    }
+    else if (value == 1)
+    { /* YCC422 */
+        access_CoreWrite(0, (baseAddr + VP_CONF), 6, 1);
+        access_CoreWrite(0, (baseAddr + VP_CONF), 5, 1);
+        /* enable YCC422 */
+        access_CoreWrite(1, (baseAddr + VP_CONF), 3, 1);
+    }
+    else if (value == 2 || value == 3)
+    { /* bypass */
+        /* enable bypass */
+        access_CoreWrite(1, (baseAddr + VP_CONF), 6, 1);
+        access_CoreWrite(0, (baseAddr + VP_CONF), 5, 1);
+        access_CoreWrite(0, (baseAddr + VP_CONF), 3, 1);
+    }
+    else
+    {
+        return;
+    }
+
+    /* YCC422 stuffing */
+    access_CoreWrite(1, (baseAddr + VP_STUFF), 2, 1);
+    /* pixel packing stuffing */
+    access_CoreWrite(1, (baseAddr + VP_STUFF), 1, 1);
+
+    /* ouput selector */
+    access_CoreWrite(value, (baseAddr + VP_CONF), 0, 2);
+}
+static int video_VideoPacketizer(uint16_t baseAddr, struct gx6605s_hdmi_params *params)
+{
+    unsigned color_depth = 0;
+    unsigned remap_size = 0;
+    unsigned output_select = 0;
+
+    if (videoParams_GetEncodingOut(params) == RGB
+            || videoParams_GetEncodingOut(params) == YCC444)
+    {
+        if (videoParams_GetColorResolution(params) == 0)
+            output_select = 3;
+        else if (videoParams_GetColorResolution(params) == 8)
+        {
+            color_depth = 4;
+            output_select = 3;
+        }
+        else if (videoParams_GetColorResolution(params) == 10)
+            color_depth = 5;
+        else if (videoParams_GetColorResolution(params) == 12)
+            color_depth = 6;
+        else if (videoParams_GetColorResolution(params) == 16)
+            color_depth = 7;
+        else
+        {
+            return FALSE;
+        }
+    }
+    else
+    {
+        return FALSE;
+    }
+
+    halVideoPacketizer_PixelRepetitionFactor(baseAddr + VP_BASE_ADDR,
+            videoParams_GetPixelRepetitionFactor(params));
+    halVideoPacketizer_ColorDepth(baseAddr + VP_BASE_ADDR, color_depth);
+    halVideoPacketizer_PixelPackingDefaultPhase(baseAddr
+            + VP_BASE_ADDR, videoParams_GetPixelPackingDefaultPhase(params));
+    halVideoPacketizer_Ycc422RemapSize(baseAddr + VP_BASE_ADDR,
+            remap_size);
+    halVideoPacketizer_OutputSelector(baseAddr + VP_BASE_ADDR,
+            output_select);
+    return TRUE;
+}
+
+static int videoParams_IsColorSpaceInterpolation(struct gx6605s_hdmi_params *params)
+{
+    return params->mEncodingIn == YCC422 && (params->mEncodingOut == RGB
+            || params->mEncodingOut == YCC444);
+}
+
+static uint8_t videoParams_GetCscFilter(struct gx6605s_hdmi_params *params)
+{
+    return params->mCscFilter;
+}
+
+static int videoParams_IsColorSpaceDecimation(struct gx6605s_hdmi_params *params)
+{
+    return params->mEncodingOut == YCC422 && (params->mEncodingIn == RGB
+            || params->mEncodingIn == YCC444);
+}
+
+/* Color Space Converter register offsets */
+#define CSC_CFG  0x00
+#define CSC_SCALE  0x01
+#define CSC_COEF_A1_MSB  0x02
+#define CSC_COEF_A1_LSB  0x03
+#define CSC_COEF_A2_MSB  0x04
+#define CSC_COEF_A2_LSB  0x05
+#define CSC_COEF_A3_MSB  0x06
+#define CSC_COEF_A3_LSB  0x07
+#define CSC_COEF_A4_MSB  0x08
+#define CSC_COEF_A4_LSB  0x09
+#define CSC_COEF_B1_MSB  0x0A
+#define CSC_COEF_B1_LSB  0x0B
+#define CSC_COEF_B2_MSB  0x0C
+#define CSC_COEF_B2_LSB  0x0D
+#define CSC_COEF_B3_MSB  0x0E
+#define CSC_COEF_B3_LSB  0x0F
+#define CSC_COEF_B4_MSB  0x10
+#define CSC_COEF_B4_LSB  0x11
+#define CSC_COEF_C1_MSB  0x12
+#define CSC_COEF_C1_LSB  0x13
+#define CSC_COEF_C2_MSB  0x14
+#define CSC_COEF_C2_LSB  0x15
+#define CSC_COEF_C3_MSB  0x16
+#define CSC_COEF_C3_LSB  0x17
+#define CSC_COEF_C4_MSB  0x18
+#define CSC_COEF_C4_LSB  0x19
+static void halColorSpaceConverter_Interpolation(uint16_t baseAddr, uint8_t value)
+{
+    /* 2-bit width */
+    access_CoreWrite(value, baseAddr + CSC_CFG, 4, 2);
+}
+
+static void halColorSpaceConverter_Decimation(uint16_t baseAddr, uint8_t value)
+{
+    /* 2-bit width */
+    access_CoreWrite(value, baseAddr + CSC_CFG, 0, 2);
+}
+
+static void halColorSpaceConverter_CoefficientA1(uint16_t baseAddr, uint16_t value)
+{
+    /* 15-bit width */
+    access_CoreWriteByte((uint8_t) (value), baseAddr + CSC_COEF_A1_LSB);
+    access_CoreWrite((uint8_t) (value >> 8), baseAddr + CSC_COEF_A1_MSB, 0, 7);
+}
+
+static void halColorSpaceConverter_CoefficientA2(uint16_t baseAddr, uint16_t value)
+{
+    /* 15-bit width */
+    access_CoreWriteByte((uint8_t) (value), baseAddr + CSC_COEF_A2_LSB);
+    access_CoreWrite((uint8_t) (value >> 8), baseAddr + CSC_COEF_A2_MSB, 0, 7);
+}
+
+static void halColorSpaceConverter_CoefficientA3(uint16_t baseAddr, uint16_t value)
+{
+    /* 15-bit width */
+    access_CoreWriteByte((uint8_t) (value), baseAddr + CSC_COEF_A3_LSB);
+    access_CoreWrite((uint8_t) (value >> 8), baseAddr + CSC_COEF_A3_MSB, 0, 7);
+}
+
+static void halColorSpaceConverter_CoefficientA4(uint16_t baseAddr, uint16_t value)
+{
+    /* 15-bit width */
+    access_CoreWriteByte((uint8_t) (value), baseAddr + CSC_COEF_A4_LSB);
+    access_CoreWrite((uint8_t) (value >> 8), baseAddr + CSC_COEF_A4_MSB, 0, 7);
+}
+
+static void halColorSpaceConverter_CoefficientB1(uint16_t baseAddr, uint16_t value)
+{
+    /* 15-bit width */
+    access_CoreWriteByte((uint8_t) (value), baseAddr + CSC_COEF_B1_LSB);
+    access_CoreWrite((uint8_t) (value >> 8), baseAddr + CSC_COEF_B1_MSB, 0, 7);
+}
+
+static void halColorSpaceConverter_CoefficientB2(uint16_t baseAddr, uint16_t value)
+{
+    /* 15-bit width */
+    access_CoreWriteByte((uint8_t) (value), baseAddr + CSC_COEF_B2_LSB);
+    access_CoreWrite((uint8_t) (value >> 8), baseAddr + CSC_COEF_B2_MSB, 0, 7);
+}
+
+static void halColorSpaceConverter_CoefficientB3(uint16_t baseAddr, uint16_t value)
+{
+    /* 15-bit width */
+    access_CoreWriteByte((uint8_t) (value), baseAddr + CSC_COEF_B3_LSB);
+    access_CoreWrite((uint8_t) (value >> 8), baseAddr + CSC_COEF_B3_MSB, 0, 7);
+}
+
+static void halColorSpaceConverter_CoefficientB4(uint16_t baseAddr, uint16_t value)
+{
+    /* 15-bit width */
+    access_CoreWriteByte((uint8_t) (value), baseAddr + CSC_COEF_B4_LSB);
+    access_CoreWrite((uint8_t) (value >> 8), baseAddr + CSC_COEF_B4_MSB, 0, 7);
+}
+
+static void halColorSpaceConverter_CoefficientC1(uint16_t baseAddr, uint16_t value)
+{
+    /* 15-bit width */
+    access_CoreWriteByte((uint8_t) (value), baseAddr + CSC_COEF_C1_LSB);
+    access_CoreWrite((uint8_t) (value >> 8), baseAddr + CSC_COEF_C1_MSB, 0, 7);
+}
+
+static void halColorSpaceConverter_CoefficientC2(uint16_t baseAddr, uint16_t value)
+{
+    /* 15-bit width */
+    access_CoreWriteByte((uint8_t) (value), baseAddr + CSC_COEF_C2_LSB);
+    access_CoreWrite((uint8_t) (value >> 8), baseAddr + CSC_COEF_C2_MSB, 0, 7);
+}
+
+static void halColorSpaceConverter_CoefficientC3(uint16_t baseAddr, uint16_t value)
+{
+    /* 15-bit width */
+    access_CoreWriteByte((uint8_t) (value), baseAddr + CSC_COEF_C3_LSB);
+    access_CoreWrite((uint8_t) (value >> 8), baseAddr + CSC_COEF_C3_MSB, 0, 7);
+}
+
+static void halColorSpaceConverter_CoefficientC4(uint16_t baseAddr, uint16_t value)
+{
+    access_CoreWriteByte((uint8_t) (value), baseAddr + CSC_COEF_C4_LSB);
+    access_CoreWrite((uint8_t) (value >> 8), baseAddr + CSC_COEF_C4_MSB, 0, 7);
+}
+
+static int videoParams_IsColorSpaceConversion(struct gx6605s_hdmi_params *params)
+{
+    return params->mEncodingIn != params->mEncodingOut;
+}
+
+static void videoParams_UpdateCscCoefficients(struct gx6605s_hdmi_params *params)
+{
+    uint16_t i = 0;
+    if (!videoParams_IsColorSpaceConversion(params))
+    {
+        for (i = 0; i < 4; i++)
+        {
+            params->mCscA[i] = 0;
+            params->mCscB[i] = 0;
+            params->mCscC[i] = 0;
+        }
+        params->mCscA[0] = 0x2000;
+        params->mCscB[1] = 0x2000;
+        params->mCscC[2] = 0x2000;
+        params->mCscScale = 1;
+    }
+    else if (videoParams_IsColorSpaceConversion(params) && params->mEncodingOut
+            == RGB)
+    {
+        if (params->mColorimetry == ITU601)
+        {
+            params->mCscA[0] = 0x2000;
+            params->mCscA[1] = 0x6926;
+            params->mCscA[2] = 0x74fd;
+            params->mCscA[3] = 0x010e;
+
+            params->mCscB[0] = 0x2000;
+            params->mCscB[1] = 0x2cdd;
+            params->mCscB[2] = 0x0000;
+            params->mCscB[3] = 0x7e9a;
+
+            params->mCscC[0] = 0x2000;
+            params->mCscC[1] = 0x0000;
+            params->mCscC[2] = 0x38b4;
+            params->mCscC[3] = 0x7e3b;
+
+            params->mCscScale = 1;
+        }
+        else if (params->mColorimetry == ITU709)
+        {
+            params->mCscA[0] = 0x2000;
+            params->mCscA[1] = 0x7106;
+            params->mCscA[2] = 0x7a02;
+            params->mCscA[3] = 0x00a7;
+
+            params->mCscB[0] = 0x2000;
+            params->mCscB[1] = 0x3264;
+            params->mCscB[2] = 0x0000;
+            params->mCscB[3] = 0x7e6d;
+
+            params->mCscC[0] = 0x2000;
+            params->mCscC[1] = 0x0000;
+            params->mCscC[2] = 0x3b61;
+            params->mCscC[3] = 0x7e25;
+
+            params->mCscScale = 1;
+        }
+    }
+    else if (videoParams_IsColorSpaceConversion(params) && params->mEncodingIn
+            == RGB)
+    {
+        if (params->mColorimetry == ITU601)
+        {
+            params->mCscA[0] = 0x2591;
+            params->mCscA[1] = 0x1322;
+            params->mCscA[2] = 0x074b;
+            params->mCscA[3] = 0x0000;
+
+            params->mCscB[0] = 0x6535;
+            params->mCscB[1] = 0x2000;
+            params->mCscB[2] = 0x7acc;
+            params->mCscB[3] = 0x0200;
+
+            params->mCscC[0] = 0x6acd;
+            params->mCscC[1] = 0x7534;
+            params->mCscC[2] = 0x2000;
+            params->mCscC[3] = 0x0200;
+
+            params->mCscScale = 0;
+        }
+        else if (params->mColorimetry == ITU709)
+        {
+            params->mCscA[0] = 0x2dc5;
+            params->mCscA[1] = 0x0d9b;
+            params->mCscA[2] = 0x049e;
+            params->mCscA[3] = 0x0000;
+
+            params->mCscB[0] = 0x62f0;
+            params->mCscB[1] = 0x2000;
+            params->mCscB[2] = 0x7d11;
+            params->mCscB[3] = 0x0200;
+
+            params->mCscC[0] = 0x6756;
+            params->mCscC[1] = 0x78ab;
+            params->mCscC[2] = 0x2000;
+            params->mCscC[3] = 0x0200;
+
+            params->mCscScale = 0;
+        }
+    }
+    /* else use user coefficients */
+}
+static uint16_t * videoParams_GetCscA(struct gx6605s_hdmi_params *params)
+{
+    videoParams_UpdateCscCoefficients(params);
+    return params->mCscA;
+}
+
+static uint16_t * videoParams_GetCscB(struct gx6605s_hdmi_params *params)
+{
+    videoParams_UpdateCscCoefficients(params);
+    return params->mCscB;
+}
+
+static uint16_t * videoParams_GetCscC(struct gx6605s_hdmi_params *params)
+{
+    videoParams_UpdateCscCoefficients(params);
+    return params->mCscC;
+}
+
+static void halColorSpaceConverter_ScaleFactor(uint16_t baseAddr, uint8_t value)
+{
+    /* 2-bit width */
+    access_CoreWrite(value, baseAddr + CSC_SCALE, 0, 2);
+}
+
+static uint16_t videoParams_GetCscScale(struct gx6605s_hdmi_params *params)
+{
+    return params->mCscScale;
+}
+
+static void halColorSpaceConverter_ColorDepth(uint16_t baseAddr, uint8_t value)
+{
+    /* 4-bit width */
+    access_CoreWrite(value, baseAddr + CSC_SCALE, 4, 4);
+}
+
+static int video_ColorSpaceConverter(uint16_t baseAddr, struct gx6605s_hdmi_params *params)
+{
+    unsigned interpolation = 0;
+    unsigned decimation = 0;
+    unsigned color_depth = 0;
+
+    if (videoParams_IsColorSpaceInterpolation(params))//插值
+    {
+        if (videoParams_GetCscFilter(params) > 1)
+        {
+            return FALSE;
+        }
+        interpolation = 1 + videoParams_GetCscFilter(params);
+    }
+    else if (videoParams_IsColorSpaceDecimation(params))//抽样
+    {
+        if (videoParams_GetCscFilter(params) > 2)
+        {
+            return FALSE;
+        }
+        decimation = 1 + videoParams_GetCscFilter(params);
+    }
+
+    if ((videoParams_GetColorResolution(params) == 8)
+            || (videoParams_GetColorResolution(params) == 0))
+        color_depth = 4;
+    else if (videoParams_GetColorResolution(params) == 10)
+        color_depth = 5;
+    else if (videoParams_GetColorResolution(params) == 12)
+        color_depth = 6;
+    else if (videoParams_GetColorResolution(params) == 16)
+        color_depth = 7;
+    else
+    {
+        return FALSE;
+    }
+
+    halColorSpaceConverter_Interpolation(baseAddr + CSC_BASE_ADDR,
+            interpolation);
+    halColorSpaceConverter_Decimation(baseAddr + CSC_BASE_ADDR,
+            decimation);
+    halColorSpaceConverter_CoefficientA1(baseAddr + CSC_BASE_ADDR,
+            videoParams_GetCscA(params)[0]);
+    halColorSpaceConverter_CoefficientA2(baseAddr + CSC_BASE_ADDR,
+            videoParams_GetCscA(params)[1]);
+    halColorSpaceConverter_CoefficientA3(baseAddr + CSC_BASE_ADDR,
+            videoParams_GetCscA(params)[2]);
+    halColorSpaceConverter_CoefficientA4(baseAddr + CSC_BASE_ADDR,
+            videoParams_GetCscA(params)[3]);
+    halColorSpaceConverter_CoefficientB1(baseAddr + CSC_BASE_ADDR,
+            videoParams_GetCscB(params)[0]);
+    halColorSpaceConverter_CoefficientB2(baseAddr + CSC_BASE_ADDR,
+            videoParams_GetCscB(params)[1]);
+    halColorSpaceConverter_CoefficientB3(baseAddr + CSC_BASE_ADDR,
+            videoParams_GetCscB(params)[2]);
+    halColorSpaceConverter_CoefficientB4(baseAddr + CSC_BASE_ADDR,
+            videoParams_GetCscB(params)[3]);
+    halColorSpaceConverter_CoefficientC1(baseAddr + CSC_BASE_ADDR,
+            videoParams_GetCscC(params)[0]);
+    halColorSpaceConverter_CoefficientC2(baseAddr + CSC_BASE_ADDR,
+            videoParams_GetCscC(params)[1]);
+    halColorSpaceConverter_CoefficientC3(baseAddr + CSC_BASE_ADDR,
+            videoParams_GetCscC(params)[2]);
+    halColorSpaceConverter_CoefficientC4(baseAddr + CSC_BASE_ADDR,
+            videoParams_GetCscC(params)[3]);
+    halColorSpaceConverter_ScaleFactor(baseAddr + CSC_BASE_ADDR,
+            videoParams_GetCscScale(params));
+    halColorSpaceConverter_ColorDepth(baseAddr + CSC_BASE_ADDR,
+            color_depth);
+    return TRUE;
+}
+
+static enum gx6605s_hdmi_encoding videoParams_GetEncodingIn(struct gx6605s_hdmi_params *params)
+{
+    return params->mEncodingIn;
+}
+
+/* register offsets */
+#define TX_INVID0  0x00
+#define TX_INSTUFFING  0x01
+#define TX_GYDATA0  0x02
+#define TX_GYDATA1  0x03
+#define TX_RCRDATA0  0x04
+#define TX_RCRDATA1  0x05
+#define TX_BCBDATA0  0x06
+#define TX_BCBDATA1  0x07
+static void halVideoSampler_InternalDataEnableGenerator(uint16_t baseAddr, uint8_t bit)
+{
+    access_CoreWrite(bit, (baseAddr + TX_INVID0), 7, 1);
+}
+
+static void halVideoSampler_VideoMapping(uint16_t baseAddr, uint8_t value)
+{
+    access_CoreWrite(value, (baseAddr + TX_INVID0), 0, 5);
+}
+
+static void halVideoSampler_StuffingGy(uint16_t baseAddr, uint16_t value)
+{
+    access_CoreWriteByte((uint8_t) (value >> 0), (baseAddr + TX_GYDATA0));
+    access_CoreWriteByte((uint8_t) (value >> 8), (baseAddr + TX_GYDATA1));
+    access_CoreWrite(1, (baseAddr + TX_INSTUFFING), 0, 1);
+}
+
+static void halVideoSampler_StuffingRcr(uint16_t baseAddr, uint16_t value)
+{
+    access_CoreWriteByte((uint8_t) (value >> 0), (baseAddr + TX_RCRDATA0));
+    access_CoreWriteByte((uint8_t) (value >> 8), (baseAddr + TX_RCRDATA1));
+    access_CoreWrite(1, (baseAddr + TX_INSTUFFING), 1, 1);
+}
+
+static void halVideoSampler_StuffingBcb(uint16_t baseAddr, uint16_t value)
+{
+    access_CoreWriteByte((uint8_t) (value >> 0), (baseAddr + TX_BCBDATA0));
+    access_CoreWriteByte((uint8_t) (value >> 8), (baseAddr + TX_BCBDATA1));
+    access_CoreWrite(1, (baseAddr + TX_INSTUFFING), 2, 1);
+}
+static int video_VideoSampler(uint16_t baseAddr, struct gx6605s_hdmi_params *params)
+{
+    unsigned map_code = 0;
+
+    if (videoParams_GetEncodingIn(params) == RGB || videoParams_GetEncodingIn(
+            params) == YCC444)
+    {
+        if ((videoParams_GetColorResolution(params) == 8)
+                || (videoParams_GetColorResolution(params) == 0))
+            map_code = 1;
+        else if (videoParams_GetColorResolution(params) == 10)
+            map_code = 3;
+        else if (videoParams_GetColorResolution(params) == 12)
+            map_code = 5;
+        else if (videoParams_GetColorResolution(params) == 16)
+            map_code = 7;
+        else
+        {
+            return FALSE;
+        }
+        map_code += (videoParams_GetEncodingIn(params) == YCC444) ? 8 : 0;
+    }
+    else
+    {
+        return FALSE;
+    }
+
+    halVideoSampler_InternalDataEnableGenerator(baseAddr
+            + TX_BASE_ADDR, 0);//使用外部数据使能信息
+    halVideoSampler_VideoMapping(baseAddr + TX_BASE_ADDR, map_code);//map_code = 9
+    halVideoSampler_StuffingGy(baseAddr + TX_BASE_ADDR, 0);
+    halVideoSampler_StuffingRcr(baseAddr + TX_BASE_ADDR, 0);
+    halVideoSampler_StuffingBcb(baseAddr + TX_BASE_ADDR, 0);
+    return TRUE;
+}
+static int video_Configure(uint16_t baseAddr, struct gx6605s_hdmi_params *params, uint8_t dataEnablePolarity, uint8_t hdcp)
+{
+
+    /* DVI mode does not support pixel repetition */
+    if (!videoParams_GetHdmi(params) && videoParams_IsPixelRepetition(params))
+        return FALSE;
+    if (video_ForceOutput(baseAddr, 1) != TRUE)
+        return FALSE;
+    if (video_FrameComposer(baseAddr, params, dataEnablePolarity, hdcp) != TRUE)
+        return FALSE;
+    if (video_VideoPacketizer(baseAddr, params) != TRUE)
+        return FALSE;
+    if (video_ColorSpaceConverter(baseAddr, params) != TRUE)
+        return FALSE;
+    if (video_VideoSampler(baseAddr, params) != TRUE)
+        return FALSE;
+    return TRUE;
+}
+
+static uint16_t dtd_GetPixelClock(const struct gx6605s_hdmi_dtd *dtd)
+{
+    return dtd->mPixelClock;
+}
+
+/* [0.01 MHz] */
+static uint16_t videoParams_GetPixelClock(struct gx6605s_hdmi_params *params)
+{
+    return dtd_GetPixelClock(&(params->mDtd));
+}
+
+/* register offsets */
+#define MC_CLKDIS  0x01
+#define MC_FLOWCTRL  0x04
+#define MC_PHYRSTZ  0x05
+#define MC_HEACPHY_RST  0x07
+static void halMainController_VideoFeedThroughOff(uint16_t baseAddr, uint8_t bit)
+{
+    access_CoreWrite(bit, (baseAddr + MC_FLOWCTRL), 0, 1);
+}
+
+static void halMainController_PixelClockGate(uint16_t baseAddr, uint8_t bit)
+{
+    access_CoreWrite(bit, (baseAddr + MC_CLKDIS), 0, 1);
+}
+
+static void halMainController_TmdsClockGate(uint16_t baseAddr, uint8_t bit)
+{
+    access_CoreWrite(bit, (baseAddr + MC_CLKDIS), 1, 1);
+}
+
+static void halMainController_PixelRepetitionClockGate(uint16_t baseAddr, uint8_t bit)
+{
+    access_CoreWrite(bit, (baseAddr + MC_CLKDIS), 2, 1);
+}
+
+static void halMainController_ColorSpaceConverterClockGate(uint16_t baseAddr, uint8_t bit)
+{
+    access_CoreWrite(bit, (baseAddr + MC_CLKDIS), 4, 1);
+}
+
+static void halMainController_AudioSamplerClockGate(uint16_t baseAddr, uint8_t bit)
+{
+    access_CoreWrite(bit, (baseAddr + MC_CLKDIS), 3, 1);
+}
+
+static void halMainController_CecClockGate(uint16_t baseAddr, uint8_t bit)
+{
+    access_CoreWrite(bit, (baseAddr + MC_CLKDIS), 5, 1);
+}
+
+static void halMainController_HdcpClockGate(uint16_t baseAddr, uint8_t bit)
+{
+    access_CoreWrite(bit, (baseAddr + MC_CLKDIS), 6, 1);
+}
+
+static int control_Configure(uint16_t baseAddr, uint16_t pClk, uint8_t pRep, uint8_t cRes, int cscOn, int audioOn,
+        int cecOn, int hdcpOn)
+{
+    halMainController_VideoFeedThroughOff(baseAddr + MC_BASE_ADDR, cscOn ? 1 : 0);
+    /*  clock gate == 0 => turn on modules */
+    halMainController_PixelClockGate(baseAddr + MC_BASE_ADDR, 0);
+    halMainController_TmdsClockGate(baseAddr + MC_BASE_ADDR, 0);
+    halMainController_PixelRepetitionClockGate(baseAddr
+            + MC_BASE_ADDR, (pRep > 0) ? 0 : 1);
+    halMainController_ColorSpaceConverterClockGate(baseAddr
+            + MC_BASE_ADDR, cscOn ? 0 : 1);
+    halMainController_AudioSamplerClockGate(baseAddr + MC_BASE_ADDR,
+            audioOn ? 0 : 1);
+    halMainController_CecClockGate(baseAddr + MC_BASE_ADDR,
+            cecOn ? 0 : 1);
+    halMainController_HdcpClockGate(baseAddr + MC_BASE_ADDR,
+            hdcpOn ? 0 : 1);
+    return TRUE;
+}
+
+/* register offsets */
+#define PHY_CONF0  0x00
+#define PHY_TST0  0x01
+#define PHY_STAT0  0x04
+static void halSourcePhy_Gen2TxPowerOn(uint16_t baseAddr, uint8_t bit)
+{
+    access_CoreWrite(bit, (baseAddr + PHY_CONF0), 3, 1);
+}
+
+static void halSourcePhy_Gen2PDDQ(uint16_t baseAddr, uint8_t bit)
+{
+    access_CoreWrite(bit, (baseAddr + PHY_CONF0), 4, 1);
+}
+
+static void halMainController_PhyReset(uint16_t baseAddr, uint8_t bit)
+{
+    /* active low */
+    access_CoreWrite(bit ? 0 : 1, (baseAddr + MC_PHYRSTZ), 0, 1);
+}
+
+static void halMainController_HeacPhyReset(uint16_t baseAddr, uint8_t bit)
+{
+    /* active high */
+    access_CoreWrite(bit ? 1 : 0, (baseAddr + MC_HEACPHY_RST), 0, 1);
+}
+
+static void halSourcePhy_TestClear(uint16_t baseAddr, uint8_t bit)
+{
+    access_CoreWrite(bit, (baseAddr + PHY_TST0), 5, 1);
+}
+
+/* register offsets */
+#define PHY_I2CM_SLAVE  0x00
+#define PHY_I2CM_ADDRESS  0x01
+#define PHY_I2CM_DATAO  0x02
+#define PHY_I2CM_DATAI  0x04
+#define PHY_I2CM_OPERATION  0x06
+static void halI2cMasterPhy_SlaveAddress(uint16_t baseAddr, uint8_t value)
+{
+    access_CoreWrite(value, (baseAddr + PHY_I2CM_SLAVE), 0, 7);
+}
+
+static void halI2cMasterPhy_RegisterAddress(uint16_t baseAddr, uint8_t value)
+{
+    access_CoreWriteByte(value, (baseAddr + PHY_I2CM_ADDRESS));
+}
+
+static void halI2cMasterPhy_WriteData(uint16_t baseAddr, uint16_t value)
+{
+    access_CoreWriteByte((uint8_t) (value >> 8), (baseAddr + PHY_I2CM_DATAO + 0));
+    access_CoreWriteByte((uint8_t) (value >> 0), (baseAddr + PHY_I2CM_DATAO + 1));
+}
+
+static void halI2cMasterPhy_WriteRequest(uint16_t baseAddr)
+{
+    access_CoreWrite(1, (baseAddr + PHY_I2CM_OPERATION), 4, 1);
+}
+
+#define PHY_BASE_ADDR  0x3000
+#define PHY_I2CM_BASE_ADDR  0x3020
+#define PHY_I2C_SLAVE_ADDR  0x69
+static int phy_I2cWrite(uint16_t baseAddr, uint16_t data, uint8_t addr)
+{
+    gx_timer_delay_us(100);
+    halI2cMasterPhy_RegisterAddress(baseAddr + PHY_I2CM_BASE_ADDR, addr);
+    halI2cMasterPhy_WriteData(baseAddr + PHY_I2CM_BASE_ADDR, data);
+    halI2cMasterPhy_WriteRequest(baseAddr + PHY_I2CM_BASE_ADDR);
+    return TRUE;
+}
+
+static void halSourcePhy_Gen2EnHpdRxSense(uint16_t baseAddr, uint8_t bit)
+{
+    access_CoreWrite(bit, (baseAddr + PHY_CONF0), 2, 1);
+}
+
+static uint8_t access_CoreReadByte(uint16_t addr)
+{
+    uint8_t data = 0;
+    data = access_Read(addr);
+    return data;
+}
+
+static uint8_t access_CoreRead(uint16_t addr, uint8_t shift, uint8_t width)
+{
+    if (width <= 0)
+    {
+        return 0;
+    }
+    return (access_CoreReadByte(addr) >> shift) & (BIT(width) - 1);
+}
+static uint8_t halSourcePhy_PhaseLockLoopState(uint16_t baseAddr)
+{
+    return access_CoreRead((baseAddr + PHY_STAT0), 0, 1);
+}
+
+#define PHY_TIMEOUT (3000*50)
+static int phy_Configure (uint16_t baseAddr, uint16_t pClk, uint8_t cRes, uint8_t pRep, uint8_t phy_model)
+{
+    uint16_t i = 0;
+    /*  colour resolution 0 is 8 bit colour depth */
+    if (cRes == 0)
+        cRes = 8;
+
+    if (pRep != 0)
+    {
+        return FALSE;
+    }
+
+    /* PHY_GEN2_TSMC_40G_1_8V */ /*E102*/
+    if(phy_model == 102)
+    {
+        halSourcePhy_Gen2TxPowerOn(baseAddr + PHY_BASE_ADDR, 0);
+        halSourcePhy_Gen2PDDQ(baseAddr + PHY_BASE_ADDR, 1);
+        halMainController_PhyReset(baseAddr + MC_BASE_ADDR, 0);
+        halMainController_PhyReset(baseAddr + MC_BASE_ADDR, 1);
+        halMainController_HeacPhyReset(baseAddr + MC_BASE_ADDR, 1);
+        halSourcePhy_TestClear(baseAddr + PHY_BASE_ADDR, 1);
+        halI2cMasterPhy_SlaveAddress(baseAddr + PHY_I2CM_BASE_ADDR, PHY_I2C_SLAVE_ADDR);
+        halSourcePhy_TestClear(baseAddr + PHY_BASE_ADDR, 0);
+
+        phy_I2cWrite(baseAddr, 0x0070, 0x1e);
+        phy_I2cWrite(baseAddr, 0x0800, 0x13);
+        phy_I2cWrite(baseAddr, 0x0006, 0x19);
+        phy_I2cWrite(baseAddr, 0x0004, 0x17);
+        phy_I2cWrite(baseAddr, 0x8000, 0x05);
+        switch (pClk)
+        {
+        case 2700:
+            phy_I2cWrite(baseAddr, 0x01e0, 0x06);
+            phy_I2cWrite(baseAddr, 0x091c, 0x10);
+            phy_I2cWrite(baseAddr, 0x0000, 0x15);
+            phy_I2cWrite(baseAddr, 0x8009, 0x09);
+            phy_I2cWrite(baseAddr, 0x0210, 0x0E);
+            break;
+        case 7425:
+            phy_I2cWrite(baseAddr, 0x0140, 0x06);
+            phy_I2cWrite(baseAddr, 0x06dc, 0x10);
+            phy_I2cWrite(baseAddr, 0x0005, 0x15);
+            phy_I2cWrite(baseAddr, 0x8009, 0x09);
+            phy_I2cWrite(baseAddr, 0x0210, 0x0E);
+            break;
+        case 14850:
+            phy_I2cWrite(baseAddr, 0x00a0, 0x06);
+            phy_I2cWrite(baseAddr, 0x06dc, 0x10);
+            phy_I2cWrite(baseAddr, 0x000a, 0x15);
+            phy_I2cWrite(baseAddr, 0x8009, 0x09);
+            phy_I2cWrite(baseAddr, 0x0210, 0x0E);
+            break;
+        default:
+            return FALSE;
+        }
+        halSourcePhy_Gen2EnHpdRxSense(baseAddr + PHY_BASE_ADDR, 1);
+        halSourcePhy_Gen2TxPowerOn(baseAddr + PHY_BASE_ADDR, 1);
+        halSourcePhy_Gen2PDDQ(baseAddr + PHY_BASE_ADDR, 0);
+    }
+    /* wait PHY_TIMEOUT no of cycles at most for the pll lock signal to raise ~around 20us max */
+    for (i = 0; i < PHY_TIMEOUT; i++)
+    {
+        if ((i % 100) == 0)
+        {
+            if (halSourcePhy_PhaseLockLoopState(baseAddr + PHY_BASE_ADDR) == TRUE)
+            {
+                break;
+            }
+        }
+    }
+    if (halSourcePhy_PhaseLockLoopState(baseAddr + PHY_BASE_ADDR) != TRUE)
+    {
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+static int dw_api_Configure(uint16_t cn_hdmi_base_addr, struct gx6605s_hdmi_params * video, uint8_t phy_model)
+{
+    int audioOn = 0;
+    int hdcpOn = 0;
+    uint16_t api_mBaseAddress = cn_hdmi_base_addr;
+
+    if (video_Configure(api_mBaseAddress, video, 1, hdcpOn) != TRUE)
+    {
+            return FALSE;
+    }
+    if (control_Configure(api_mBaseAddress, videoParams_GetPixelClock(video),
+                videoParams_GetPixelRepetitionFactor(video),
+                videoParams_GetColorResolution(video),
+                videoParams_IsColorSpaceConversion(video), audioOn, FALSE, hdcpOn)
+            != TRUE)
+    {
+            return FALSE;
+    }
+    if (phy_Configure(api_mBaseAddress, videoParams_GetPixelClock(video),
+                videoParams_GetColorResolution(video),
+                videoParams_GetPixelRepetitionFactor(video), phy_model) != TRUE)
+    {
+            return FALSE;
+    }
+    /* disable blue screen transmission after turning on all necessary blocks (e.g. HDCP) */
+    if (video_ForceOutput(api_mBaseAddress, FALSE) != TRUE)
+    {
+            return FALSE;
+    }
+    /* send AVMUTE CLEAR (optional) */
+    return TRUE;
+}
+
+int dw_hdmi_configure(struct gx6605s_hdmi_params *video, uint16_t ceacode)
+{
+    struct gx6605s_hdmi_dtd tmp_dtd;
+
+    videoParams_Reset(video);
+    videoParams_SetEncodingIn(video, YCC444);
+    videoParams_SetEncodingOut(video, RGB);
+    videoParams_SetColorResolution(video, 0);
+
+    dtd_Fill(&tmp_dtd, ceacode);
+    videoParams_SetDtd(video, &tmp_dtd);
+    /* DVI mode (no data islands): matches Redline's loader, which locks the
+     * sink rock-solid. HDMI mode (TRUE) sends AVI/audio data islands during
+     * blanking and makes this sink flash (FC_INVIDCONF bit3). */
+    videoParams_SetHdmi(video, FALSE);
+    videoParams_SetColorResolution(video, 8);
+
+    if (ceacode == 2 || ceacode == 16 || ceacode == 21 || ceacode == 17){
+        videoParams_SetColorimetry(video, ITU601);
+    }else{
+        videoParams_SetColorimetry(video, ITU709);
+    }
+
+    dw_api_Configure(0,video, 102);
+
+    return TRUE;
 }
 
 void hdmi_tx_1080p60_init(void)
 {
-	int i; u8 r13, r12, t;
-	for (i=0;i<0x80;i++) HC[i]=0;
-	/* phase 1 defaults */
-	W(4)=0; W(8)=1;
-	B(0x36)=8; B(0x38)=0xff; H(0x3A)=0xffff; H(0x3C)=0xffff; H(0x3E)=0xffff; H(0x40)=0xffff;
-	/* phase 1 timing (param 0x10 / case 0x93836FBA) */
-	B(0xE)=0x10; H(0x10)=0; H(0x12)=0x3A02; B(0x14)=0; H(0x16)=0x780; H(0x18)=0x118;
-	H(0x1A)=0; H(0x1C)=0x10; H(0x1E)=0x58; H(0x20)=0x2C; B(0x22)=0; H(0x24)=0x438;
-	H(0x26)=0x2D; H(0x28)=0; H(0x2A)=9; H(0x2C)=4; H(0x2E)=5; B(0x30)=0; B(0)=0; B(0xC)=8;
-	B(0x34)=1;
-
-	e_wf(0xF,0x1063,4,4);
-	if (B(0)==0 && h_634()) return;
-
-	h_4A8(0,1);
-	r13 = 1;                                  /* sub_938364A8 returns 1 */
-	e_wf(0,     0x1000, 7, r13);
-	e_wf(B(0x30),0x1000,6, r13);
-	e_wf(B(0x22),0x1000,5, r13);
-	e_wf(1,     0x1000, 4, r13);
-	e_wf(B(0),  0x1000, 3, r13);
-	e_wf(B(0x14),0x1000,1, r13);
-	e_wf(B(0x14),0x1000,0, r13);
-	e_wb(0x1005,(u8)H(0x24)); e_wf((u8)(H(0x24)>>8),0x1006,0,4);
-	e_wb(0x1001,(u8)H(0x16)); e_wf((u8)(H(0x16)>>8),0x1002,0,5);
-	e_wb(0x1003,(u8)H(0x18)); e_wf((u8)(H(0x18)>>8),0x1004,0,5);
-	e_wb(0x1007,B(0x26));
-	e_wb(0x1008,(u8)H(0x1E)); e_wf((u8)(H(0x1E)>>8),0x1009,0,4);
-	e_wb(0x100A,(u8)H(0x20)); e_wf((u8)(H(0x20)>>8),0x100B,0,r13);
-	e_wb(0x100C,B(0x2C));
-	e_wf(B(0x2E),0x100D,0,6);
-	e_wb(0x1011,0xC); e_wb(0x1012,0x20); e_wb(0x1013,1);
-	e_wb(0x1014,0xB); e_wf(0x16,0x1016,0,6); e_wf(0x21,0x1015,0,6);
-	e_wf((u8)(H(0x10)+1),0x10E0,4,4);
-
-	/* [4]==0 so continue */
-	/* [0xC]==8 -> r12=3, r11=4 */
-	r12 = 3; { u8 r11 = 4;
-	e_wf(B(0xD),0x801,0,4);
-	e_wf(1,0x802,0,1);
-	e_wf((u8)(B(0xD)>1),0x804,4,1);
-	e_wf((u8)(B(0xD)<=1),0x804,2,1);
-	e_wf(r11,0x801,4,4);
-	}
-	e_wf(B(0x33),0x802,5,1);
-	e_wf(0,0x803,0,2);
-	/* r12==3 -> else-path */
-	e_wf(1,0x804,6,1); e_wf(0,0x804,5,1); e_wf(0,0x804,3,1);
-	e_wf(1,0x802,2,1); e_wf(1,0x802,1,1); e_wf(r12,0x804,0,2);
-
-	/* pixel-rep select (sub_93836620/660C). [8]=1,[4]=0 -> h_620: [8]!=2, [4]<=1 ->1 */
-	t = 0; r13 = 4;                 /* [0xC]==8 -> r13=4 */
-	e_wf(t,0x4100,4,2);
-	e_wf(0,0x4100,0,2);             /* r12 pixelrep = 0 here (approx; see caveats) */
-	h_648();
-	e_wb(0x4103,(u8)H(0x44)); e_wf((u8)(H(0x44)>>8),0x4102,0,7);
-	e_wb(0x4105,(u8)H(0x46)); e_wf((u8)(H(0x46)>>8),0x4104,0,7);
-	e_wb(0x4107,(u8)H(0x48)); e_wf((u8)(H(0x48)>>8),0x4106,0,7);
-	e_wb(0x4109,(u8)H(0x4A)); e_wf((u8)(H(0x4A)>>8),0x4108,0,7);
-	e_wb(0x410B,(u8)H(0x54)); e_wf((u8)(H(0x54)>>8),0x410A,0,7);
-	e_wb(0x410D,(u8)H(0x56)); e_wf((u8)(H(0x56)>>8),0x410C,0,7);
-	e_wb(0x410F,(u8)H(0x58)); e_wf((u8)(H(0x58)>>8),0x410E,0,7);
-	e_wb(0x4111,(u8)H(0x5A)); e_wf((u8)(H(0x5A)>>8),0x4110,0,7);
-	e_wb(0x4113,(u8)H(0x4C)); e_wf((u8)(H(0x4C)>>8),0x4112,0,7);
-	e_wb(0x4115,(u8)H(0x4E)); e_wf((u8)(H(0x4E)>>8),0x4114,0,7);
-	e_wb(0x4117,(u8)H(0x50)); e_wf((u8)(H(0x50)>>8),0x4116,0,7);
-	e_wb(0x4119,(u8)H(0x52)); e_wf((u8)(H(0x52)>>8),0x4118,0,7);
-	e_wf(B(0x5C),0x4101,0,2);
-	e_wf(r13,0x4101,4,4);
-
-	/* [8]==1 continue; [0xC]==8 -> r13b=1 */
-	{ u8 r13b=1, r12b;
-	r12b = 8;                        /* [8]==1 select */
-	e_wf(0,0x200,7,1);
-	e_wf((u8)(r12b+r13b),0x200,0,5);
-	e_wb(0x202,0); e_wb(0x203,0); e_wf(1,0x201,0,1);
-	e_wb(0x204,0); e_wb(0x205,0); e_wf(1,0x201,1,1);
-	e_wb(0x206,0); e_wb(0x207,0); e_wf(1,0x201,2,1);
-	}
-	e_wf((u8)(W(8)!=W(4)),0x4004,0,1);
-	e_wf(0,0x4001,0,1); e_wf(0,0x4001,1,1);
-	e_wf((u8)(B(0xD)==0),0x4001,2,1);
-	e_wf((u8)((W(8)!=W(4))^1),0x4001,4,1);
-	e_wf(1,0x4001,3,1); e_wf(1,0x4001,5,1); e_wf(1,0x4001,6,1);
-
-	h_E3C();
-	if (B(0xD)!=0) return;
-	/* --- sub_93836EC8 tail: final enable + packet/infoframe (r13=1) --- */
-	e_wf(0, 0x3000, 3, 1);
-	e_wf(1, 0x3000, 4, 1);
-	h_544(0x4000, 0);
-	h_544(0x4000, 1);
-	e_wf(1, 0x4007, 0, 1);
-	e_wf(1, 0x3001, 5, 1);
-	e_wf(0x69, 0x3020, 0, 7);
-	e_wf(0, 0x3001, 5, 1);
-	h_580(0, 0x70, 0x1E);
-	h_580(0, 0x800, 0x13);
-	h_580(0, 6, 0x19);
-	h_580(0, 4, 0x17);
-	h_580(0, 0x8000, 5);
-	/* 1080p60: sub_938365EC()==0x3A02 branch (loc_9383781A) */
-	h_580(0, 0xA0, 6);
-	h_580(0, 0xA, 0x15);
-	h_580(0, 0x8009, 9);
-	h_580(0, 0x6DC, 0x10);
-	h_580(0, 0x210, 0xE);
-	e_wf(1, 0x3000, 2, 1);
-	e_wf(1, 0x3000, 3, 1);
-	e_wf(0, 0x3000, 4, 1);
-	/* wait for HDMI output ready: poll sub_93836568(0x3000) bit0, bounded */
-	{ int w; for (w = 0; w < 0x3A98; w++) if ((w % 0x64) == 0) { gx_timer_delay_us(1000); if (h_568(0x3000)) break; } }
+    struct gx6605s_hdmi_params params;
+    dw_hdmi_configure(&params, 16); /* CEA VIC 16 = 1920x1080p60 */
 }
