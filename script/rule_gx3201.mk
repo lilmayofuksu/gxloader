@@ -116,6 +116,8 @@ COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/spi_nor_ids.o
 COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/stubs_I1-spinor.o
 COBJS-$(ENABLE_SPIFLASH) += drivers/spi/spi_core.o
 COBJS-$(ENABLE_SPIFLASH) += drivers/spi/gx_spi.o
+COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/gxspi_flash.o
+drivers/flash/spinor/gxspi_flash.o: CFLAGS := $(subst -fno-strict-aliasing,,$(subst -Os,-O2,$(CFLAGS)))
 
 COBJS-$(ENABLE_SPINAND) += drivers/flash/spinand/spinand_lld.o \
 	drivers/flash/spinand/spinand_mtd.o
