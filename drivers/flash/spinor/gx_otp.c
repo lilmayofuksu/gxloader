@@ -2,6 +2,7 @@
 
 extern int gx_reg_read(unsigned int addr, unsigned int mask);
 extern void gx_reg_write(unsigned int addr, unsigned int val, unsigned int mask);
+extern void gx_timer_delay_us(unsigned int us);
 
 int gx_otp_read(unsigned int addr, int len, unsigned char *buf)
 {
@@ -35,7 +36,7 @@ int gx_otp_read(unsigned int addr, int len, unsigned char *buf)
 			while (gx_reg_read(0xa0f80008, 0xffff) & (1 << 8))
 				;
 			gx_reg_write(0xa0f80000, a | (1 << 14), 0xffff);
-			udelay(64);
+			gx_timer_delay_us(64);
 			gx_reg_write(0xa0f80000, gx_reg_read(0xa0f80000, 0xffff) & ~(1 << 14), 0xffff);
 			while (!(gx_reg_read(0xa0f80008, 0xffff) & (1 << 9)))
 				;
@@ -72,9 +73,9 @@ int gx_otp_write(unsigned int addr, int len, unsigned char *buf)
 		while (gx_reg_read(0xa0f80008, 0xffff) & (1 << 8))
 			;
 		gx_reg_write(0xa0f80000, v | (1 << 15), 0xffff);
-		udelay(64);
+		gx_timer_delay_us(64);
 		gx_reg_write(0xa0f80000, v, 0xffff);
-		udelay(64);
+		gx_timer_delay_us(64);
 	}
 
 	v = *(volatile unsigned int *)0xa030a13c;
