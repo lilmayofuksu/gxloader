@@ -845,22 +845,10 @@ COMMAND(info, command_info, "<class> - shows information on specified class");
 void command_info(int argc, const char **argv)
 {
 	static struct info_list_struct s_irq_info_list[] = {
-		{"IRQ_STATUS"          , REG_INTC_BASE + INTC_irq_STATUS},
-		{"IRQ_PENDSTAT"        , REG_INTC_BASE + INTC_irq_PENDSTATUS},
-		{"IRQ_ENABLESET"       , REG_INTC_BASE + INTC_irq_ENSET},
-		{"IRQ_STATUS_HI"       , REG_INTC_BASE + INTC_irq_STATUS_HI},
-		{"IRQ_PENDSTAT_HI"     , REG_INTC_BASE + INTC_irq_PENDSTATUS_HI},
-		{"IRQ_ENABLESET_HI"    , REG_INTC_BASE + INTC_irq_ENSET_HI},
 		{NULL, 0},
 	};
 
 	static struct info_list_struct s_fiq_info_list[] = {
-		{"FIQ_STATUS"          , REG_INTC_BASE + INTC_fiq_STATUS},
-		{"FIQ_PENDSTAT"        , REG_INTC_BASE + INTC_fiq_PENDSTATUS},
-		{"FIQ_ENABLESET"       , REG_INTC_BASE + INTC_fiq_ENSET},
-		{"FIQ_STATUS_HI"       , REG_INTC_BASE + INTC_fiq_STATUS_HI},
-		{"FIQ_PENDSTAT_HI"     , REG_INTC_BASE + INTC_fiq_PENDSTATUS_HI},
-		{"FIQ_ENABLESET_HI"    , REG_INTC_BASE + INTC_fiq_ENSET_HI},
 		{NULL, 0},
 	};
 
