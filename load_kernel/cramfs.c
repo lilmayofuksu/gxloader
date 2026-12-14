@@ -30,11 +30,21 @@ extern int cramfs_uncompress_block(void *dst, void *src, int srclen);
 extern int cramfs_uncompress_init(void);
 extern int cramfs_uncompress_exit(void);
 
-static int cramfs_check_magic(struct part_info *part)
+static int cramfs_header_size(void)
+{
+	return sizeof(u32);
+}
+
+static int cramfs_image_size(void)
+{
+	return 0;
+}
+
+static int cramfs_check_magic(void *buf)
 {
 	u32 magic;
-	partition_read(part->partition, 0, &magic, sizeof(u32));
-	return magic == CRAMFS_MAGIC;
+	memcpy(&magic, buf, sizeof(u32));
+	return -(magic != CRAMFS_MAGIC);
 }
 
 static long cramfs_uncompress_page(u8 *dest, u8 *src, u32 srclen)
@@ -47,13 +57,12 @@ static inline void update_progress(void)
 	putc('.');
 }
 
-static long cramfs_load_file(u8 *dest, struct part_info *part, struct cramfs_inode *inode)
+static long cramfs_load_file(u8 *dest, char *data, struct cramfs_inode *inode)
 {
 	long int curr_block;
 	u32 *block_ptrs;
 	long size, total_size = 0;
 	int i;
-	char *data = (char *)part->priv;
 
 	update_progress();
 	cramfs_uncompress_init ();
@@ -77,22 +86,19 @@ static long cramfs_load_file(u8 *dest, struct part_info *part, struct cramfs_ino
 	return total_size;
 }
 
-static u32 cramfs_load_kernel(struct part_info *part, const char *kernel_filename)
+static int cramfs_load_kernel(unsigned long *dest, void *buf, const char *kernel_filename)
 {
 	struct cramfs_super *super;
 	struct cramfs_inode *inode;
 	unsigned long next_inode;
 	char *name;
 	long size;
-	char *data;
+	char *data = buf;
 
 	printf("cramfs_load_kernel.\n");
 
 	if (kernel_filename == NULL)
 		kernel_filename = "vmlinux";
-	data = (char *)malloc(part->partition->total_size);
-	partition_read(part->partition, 0, data, part->partition->total_size);
-	part->priv = data;
 
 	size = -1;
 	super = (struct cramfs_super *) data;
@@ -104,23 +110,21 @@ static u32 cramfs_load_kernel(struct part_info *part, const char *kernel_filenam
 
 		if (!(inode->mode & 0x8000)) continue; /* Is it a file? */
 
-		/* does it have 5 to 8 characters? */
-		if (!inode->namelen == 2) continue;
+		if ((u32)strlen(kernel_filename) > (inode->namelen << 2)) continue;
 		name = (char *) (inode + 1);
-		if (!strncmp(kernel_filename, name, strlen(kernel_filename)+1)) {
-			size = cramfs_load_file((u8*)part->dest, part, inode);
+		if (!strncmp(kernel_filename, name, strlen(kernel_filename))) {
+			size = cramfs_load_file((u8*)*dest, data, inode);
 			break;
 		}
 	}
 
-	free(data);
-
-	return size <= 0 ? 0 : size;
+	return size < 0 ? 0 : size;
 }
 
 struct kernel_loader cramfs_load = {
+	.header_size = cramfs_header_size,
 	.check_magic = cramfs_check_magic,
+	.image_size  = cramfs_image_size,
 	.load_kernel = cramfs_load_kernel,
 	.name        = "cramfs"
 };
-

@@ -2,6 +2,9 @@
 #include "string.h"
 #include "types.h"
 #include "load_kernel.h"
+#include "config.h"
+#include "util.h"
+#include "decompress.h"
 
 /* image head info */
 #define IH_MAGIC        0x27051956 /* Image Magic Number     */
@@ -26,31 +29,49 @@ typedef struct image_header {
 	uint8_t  ih_name[IH_NMLEN]; /* Image Name                */
 } image_header_t;
 
-static int uImage_check_magic(struct part_info *part)
-{
-	image_header_t h;
-	partition_read(part->partition, 0, &h, sizeof(image_header_t));
+static image_header_t h;
 
-	return htonl(h.ih_magic) == IH_MAGIC;
+static int uImage_header_size(void)
+{
+	return sizeof(image_header_t);
 }
 
-static u32 uImage_load_kernel(struct part_info *part, const char *kernel_filename)
+static int uImage_image_size(void)
 {
-	image_header_t h;
-	partition_read(part->partition, 0, &h, sizeof(image_header_t));
-	h.ih_load  = htonl(h.ih_load);
-	h.ih_size  = htonl(h.ih_size); //big endian to little endian
+	return htonl(h.ih_size) + sizeof(image_header_t);
+}
 
+static int uImage_check_magic(void *buf)
+{
+	h = *(image_header_t *)buf;
+	return -(htonl(h.ih_magic) != IH_MAGIC);
+}
+
+static int uImage_load_kernel(unsigned long *dest, void *buf, const char *kernel_filename)
+{
+	unsigned char *data = buf;
+
+	*dest = htonl(h.ih_load);
 	printf("uImage_load_kernel.\n");
-	partition_read(part->partition, 64, (void*)h.ih_load, h.ih_size);
-	part->dest = h.ih_load;
+	if (h.ih_comp) {
+		puts("\nDecompress kernel ...");
+		if (decompress(data + sizeof(image_header_t), htonl(h.ih_size), (unsigned char *)*dest, CONFIG_FILE_MAX_SIZE) == 0)
+			puts("ok\r\n");
+		else {
+			puts("fail\r\n");
+			return 0;
+		}
+	}
+	else
+		memcpy((void *)*dest, data + sizeof(image_header_t), htonl(h.ih_size));
 
 	return h.ih_size;
 }
 
 struct kernel_loader uImage_load = {
+	.header_size = uImage_header_size,
 	.check_magic = uImage_check_magic,
+	.image_size  = uImage_image_size,
 	.load_kernel = uImage_load_kernel,
 	.name        = "uImage"
 };
-

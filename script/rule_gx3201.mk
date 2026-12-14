@@ -164,6 +164,8 @@ COBJS-$(ENABLE_GXDOWNLOADER_BIN) += \
 	tools/gxdownloader/driver/gxdownloader_compress.o \
 	tools/gxdownloader/driver/gxdownloader_flash.o
 
+COBJS-y += stubs_A2-boot.o
+
 ifeq ($(ENABLE_MEMORY), y)
 EXTRA-OBJS += libc/language_c_libc_stdlib_rand.o
 endif
