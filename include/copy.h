@@ -3,7 +3,7 @@
 
 //配置操作次数或大小
 //===========================================================
-#define BOOTLOADER_COPY_SIZE	0x20000
+#define BOOTLOADER_COPY_SIZE	0x24000
 
 #define DOWNLOAD_SIZE 		2048
 #define WAIT_TIMES 		10000
