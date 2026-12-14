@@ -205,6 +205,8 @@ int spi_nor_erase(struct gxspi_flash *flash, u32 addr, u32 len)
 		}
 		spi_nor_erase_sector(flash, addr);
 		len -= 0x10000;
+		if (!len)
+			break;
 		addr += 0x10000;
 	}
 
