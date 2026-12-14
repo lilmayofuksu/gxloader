@@ -627,6 +627,92 @@ int gxspi_flash_otp_read(struct gxspi_flash *flash, u32 offset, u8 *buf, u32 len
 	return m.actual_length - m25p_cmdsz(flash) - dummy;
 }
 
+int gxspi_flash_otp_get_lock(struct gxspi_flash *flash, u8 *lock)
+{
+	struct spi_device *spi = flash->spi;
+	struct gxspi_otp_info *otp = flash->info->otp;
+	u32 region, shift;
+	u8 buf[2];
+	u8 val;
+	int id;
+
+	if (otp == NULL)
+		return -1;
+
+	region = otp->flags & 7;
+	spi_nor_wait_till_ready(spi);
+
+	id = flash->info->jedec_id;
+	switch (id >> 16) {
+	case 0x5e:
+	case 0x85:
+	case 0xe0:
+	case 0xef:
+lock_sr2:
+		val = (spi_nor_read_sr2(spi) >> (region + 3)) & 1;
+		break;
+	case 0x1c:
+	case 0x20:
+		if (id == 0x204015 || id == 0x204016 || id == 0x204018)
+			goto lock_sr2;
+		if (id == 0x206017 || id == 0x206018) {
+			spi_nor_read_fr(spi, buf);
+			val = (buf[0] >> (region + 4)) & 1;
+			break;
+		}
+		gxspi_flash_otp_mode(flash, 1);
+		buf[0] = spi_nor_read_sr(spi);
+		val = buf[0] >> 7;
+		spi_nor_wait_till_ready(spi);
+		gxspi_flash_otp_mode(flash, 0);
+		break;
+	case 0x68:
+	case 0xc8:
+		if (id == 0xc84015 || (id == 0xc84018 && flash->info->markid == 5))
+			shift = 2;
+		else
+			shift = region + 3;
+		val = (spi_nor_read_sr2(spi) >> shift) & 1;
+		break;
+	case 0x0b:
+	case 0xa1:
+		buf[1] = spi_nor_read_sr2(spi);
+		id = flash->info->jedec_id;
+		if (id == 0xb4016 || id == 0xb4017 || id == 0xa12816 || id == 0xa14017 || id == 0xa14018)
+			val = (buf[1] >> 2) & 1;
+		else if (id == 0xb4018)
+			val = ((buf[1] >> 2) & 3) == 3;
+		else
+			val = (buf[1] >> (region + 2)) & 1;
+		break;
+	case 0xc2:
+	case 0xf8:
+		buf[0] = 0x2b;
+		spi_write_then_read(spi, &buf[0], 1, &buf[1], 1);
+		val = (buf[1] >> 1) & 1;
+		break;
+	case 0x7f:
+		val = 0;
+		if (id == 0x7f9d46) {
+			flash->info->otp->total_size = 65;
+			gxspi_flash_otp_read(flash, 64, buf, 1);
+			flash->info->otp->total_size = 64;
+			val = !(buf[0] & 1);
+		}
+		break;
+	case 0x9d:
+		buf[0] = 0x48;
+		spi_write_then_read(spi, &buf[0], 1, &buf[1], 1);
+		val = (buf[1] >> (region + 4)) & 1;
+		break;
+	default:
+		return -1;
+	}
+
+	*lock = val;
+	return 0;
+}
+
 int gxspi_flash_otp_get_region_num(struct gxspi_flash *flash, u32 *num)
 {
 	struct gxspi_otp_info *otp = flash->info->otp;
