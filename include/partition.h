@@ -121,7 +121,7 @@ struct partition_search {
 #define M (1024*1024)
 #define AUTO 0xEFFFFFFF
 
-int partition_init();
+int partition_init(struct partition_search *search);
 struct partition_info *partition_get(const char* name);
 int  partition_read  (struct partition_info *partition, uint32_t offset, void *buf, uint32_t size);
 int  partition_write (struct partition_info *partition, uint32_t offset, void *buf, uint32_t size);

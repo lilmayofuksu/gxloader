@@ -15,14 +15,9 @@ DRAM_ADDR_HEAD	    = 9
 DRAMBASE            = 0x$(DRAM_ADDR_HEAD)0000000
 SRAMBASE	    = 0x$(REG_ADDR_HEAD)0100000
 
-STACK_SIZE          = 2
-QUARTER             = 4
-QDRAM_SIZE          = $(shell expr $(DRAM_SIZE) / $(QUARTER))
-LOADERBASE_TMP1     = $(shell expr $(DRAM_SIZE) - $(HOLE_SIZE))
-LOADERBASE_TMP2     = $(shell expr $(LOADERBASE_TMP1) - $(QDRAM_SIZE))
-LOADERBASE_TMP3     = $(shell expr $(LOADERBASE_TMP2) - $(STACK_SIZE))
-LOADERBASE          = 0x$(DRAM_ADDR_HEAD)$(shell printf %02x $(LOADERBASE_TMP3))80000
-STACKOFFSET         = 0x$(shell printf %x $(LOADERBASE_TMP2))00000
+# Gen's map: stack grows down from stage2, keep in sync with gxloader.lds ORIGIN.
+LOADERBASE          = 0x93f60000
+STACKOFFSET         = 0x3f60000
 
 # Object files
 SOBJS-y = cpu/ck/$(CONFIG_CPU)/$(CONFIG_CPU)_start.o
@@ -67,8 +62,6 @@ COBJS-y += common/decompress/zlib.o
 COBJS-y += common/decompress/zlib_inflate/inffast.o common/decompress/zlib_inflate/inflate.o common/decompress/zlib_inflate/inftrees.o
 
 COBJS-$(ENABLE_TEST) += test/gxloader_test.o
-COBJS-y += stubs_A1-partition.o
-COBJS-y += stubs_E-commands.o
 COBJS-y += partition_search.o
 
 COBJS-$(ENABLE_OTA) += ota/gxota.o \
@@ -113,7 +106,6 @@ COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/spi_nor.o
 COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/spi_nor_ops.o
 COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/gx_otp.o
 COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/spi_nor_ids.o
-COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/stubs_I1-spinor.o
 COBJS-$(ENABLE_SPIFLASH) += drivers/spi/spi_core.o
 COBJS-$(ENABLE_SPIFLASH) += drivers/spi/gx_spi.o
 COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/gxspi_flash.o
@@ -174,8 +166,6 @@ COBJS-$(ENABLE_GXDOWNLOADER_BIN) += \
 	tools/gxdownloader/driver/gxdownloader_compress.o \
 	tools/gxdownloader/driver/gxdownloader_flash.o
 
-COBJS-y += stubs_A2-boot.o
-COBJS-y += stubs_D-board.o
 
 ifeq ($(ENABLE_MEMORY), y)
 EXTRA-OBJS += libc/language_c_libc_stdlib_rand.o
@@ -715,6 +705,6 @@ endif
 $(COBJS-y) : include/config.h Makefile
 $(SOBJS-y) : include/config.h Makefile
 
-drivers/flash/spinor/spi_nor.o: CFLAGS := $(subst -fno-strict-aliasing,,$(subst -Os,-O2,$(CFLAGS)))
+drivers/flash/spinor/spi_nor.o: CFLAGS := $(subst -Os,-O2,$(CFLAGS))
 drivers/flash/spinor/spi_nor_ops.o: CFLAGS := $(subst -fno-strict-aliasing,,$(subst -Os,-O2,$(CFLAGS)))
-drivers/flash/spinor/spi_nor_ids.o: CFLAGS := $(subst -fno-strict-aliasing,,$(subst -Os,-O2,$(CFLAGS)))
+drivers/flash/spinor/spi_nor_ids.o: CFLAGS := $(subst -Os,-O2,$(CFLAGS))

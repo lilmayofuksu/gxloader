@@ -53,8 +53,8 @@ struct flash_op {
 	int (*otp_lock)(void);
 	int (*otp_status)(unsigned char *status);
 	int (*otp_erase)(void);
-	int (*otp_read)(unsigned int addr, unsigned char *data, unsigned int len);
 	int (*otp_write)(unsigned int addr, unsigned char *data, unsigned int len);
+	int (*otp_read)(unsigned int addr, unsigned char *data, unsigned int len);
 	int (*otp_get_region)(unsigned int *region);
 	void *reserved3;
 	void *reserved4;

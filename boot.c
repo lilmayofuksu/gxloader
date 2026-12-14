@@ -52,7 +52,7 @@ void mem_printf(char *buf, size_t mem) {
 }
 
 #define CMDLINE_MAGIC	0xa2a25441
-static unsigned int bootstr_cmdline[2048/4];
+static unsigned int bootstr_cmdline[2560/4];
 
 void cmdline_append(const char *str)
 {

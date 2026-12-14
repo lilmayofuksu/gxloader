@@ -11,6 +11,7 @@
 
 #include "util.h"
 #include "flash.h"
+#include "partition.h"
 #include "config.h"
 
 #include "bootmenu.h"
@@ -25,8 +26,6 @@ void heap_add(void *startptr, unsigned int size);
 int gx_timer_init(void);
 void uart_init_port(int baudrate, int port);
 void board_early_init(void);
-int partition_init(int flag);
-void partition_printf_all(void);
 void gx_print_allregisters(void);
 int net_init(void);
 
@@ -76,7 +75,7 @@ int loader_init(void)
 	net_init();
 #endif
 
-	if(partition_init(0) != 0) {
+	if(partition_init(NULL) != 0) {
 		printf("\nwarning! partition table no found, use default partition table:\n");
 		ret = -1;
 	}

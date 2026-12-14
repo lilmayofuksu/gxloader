@@ -1,7 +1,7 @@
 MEMORY
 {
 	stage1	:	ORIGIN = 0x00100000,	LENGTH = 0x1000-256 /*4byte 0x55aa55aa 4byte crc? why - 256? must be confirm later. */
-	stage2	:	ORIGIN = 0x92880000,	LENGTH = 0x100000
+	stage2	:	ORIGIN = 0x93F60000,	LENGTH = 0xA0000
 }
 ENTRY(ResetEntry)
 SECTIONS {
@@ -9,6 +9,8 @@ SECTIONS {
 	.text :
 	{
 		cpu/ck/gx3201/gx3201_start.o(.text*)
+		/* stage2 calls these, keep them below the extern_cmd buffer at 0x200 */
+		cpu/ck/gx3201/gx3201_pll_mini.o(.text.DTO_Config .text.gx_reg_read .text.gx_reg_write)
 		cpu/ck/gx3201/gx3201_pll_mini.o(.text*)
 		cpu/ck/gx3201/gx3201_sdram.o(.text*)
 		cpu/copy.o(.text*)
