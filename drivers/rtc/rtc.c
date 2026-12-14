@@ -324,17 +324,18 @@ void wdt_reboot(unsigned int ms)
 }
 
 #define TIMER_BASE	0xa020a000
-#define TIMER_REG(n)	(*(volatile unsigned int *)(TIMER_BASE + (n)))
+#define TIMER_REG(n)	(*(volatile int *)(TIMER_BASE + (n)))
 #define TIMER0_PERIOD	3600000000U
 #define TIMER1_PERIOD	3595000000U
 
 #define TIMER_US(cnt, ov, period) \
-	((unsigned long long)(unsigned int)((cnt) + (period)) + \
-	 (unsigned long long)(ov) * (period))
+	((unsigned long long)(ov) * (period) + \
+	 (unsigned long long)(unsigned int)((cnt) + (period)))
 
 static volatile unsigned int timer0_overflow;
 static volatile unsigned int timer1_overflow;
 static int timer_inited;
+volatile unsigned int *timer0_ov = &timer0_overflow;
 
 unsigned long long gx_timer_get_us(void)
 {
@@ -342,11 +343,11 @@ unsigned long long gx_timer_get_us(void)
 	unsigned int ov0b, cnt0b, ov1b, cnt1b;
 	unsigned long long t, max;
 
-	ov0 = timer0_overflow;
+	ov0 = *timer0_ov;
 	cnt0 = TIMER_REG(0x44);
 	ov1 = timer1_overflow;
 	cnt1 = TIMER_REG(0x84);
-	ov0b = timer0_overflow;
+	ov0b = *timer0_ov;
 	cnt0b = TIMER_REG(0x44);
 	ov1b = timer1_overflow;
 	cnt1b = TIMER_REG(0x84);
