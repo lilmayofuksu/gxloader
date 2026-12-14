@@ -445,50 +445,6 @@ int gxspi_flash_otp_write(struct gxspi_flash *flash, u32 offset, const u8 *buf, 
 	return retlen;
 }
 
-int gxspi_flash_otp_get_region_num(struct gxspi_flash *flash, u32 *num)
-{
-	struct gxspi_otp_info *otp = flash->info->otp;
-
-	if (otp == NULL)
-		return -1;
-
-	*num = otp->region_num;
-	return 0;
-}
-
-int gxspi_flash_otp_set_region(struct gxspi_flash *flash, u32 region)
-{
-	struct gxspi_otp_info *otp = flash->info->otp;
-
-	if (otp == NULL || region >= otp->region_num)
-		return -1;
-
-	otp->flags = (otp->flags & ~7) | region;
-	return 0;
-}
-
-int gxspi_flash_otp_get_region(struct gxspi_flash *flash, u32 *region)
-{
-	struct gxspi_otp_info *otp = flash->info->otp;
-
-	if (otp == NULL)
-		return -1;
-
-	*region = otp->flags & 7;
-	return 0;
-}
-
-int gxspi_flash_otp_get_size(struct gxspi_flash *flash, u32 *size)
-{
-	struct gxspi_otp_info *otp = flash->info->otp;
-
-	if (otp == NULL)
-		return -1;
-
-	*size = otp->total_size;
-	return 0;
-}
-
 int gxspi_flash_otp_lock(struct gxspi_flash *flash)
 {
 	struct spi_device *spi = flash->spi;
@@ -581,4 +537,136 @@ lock_sr2:
 	default:
 		return -1;
 	}
+}
+
+int gxspi_flash_otp_read(struct gxspi_flash *flash, u32 offset, u8 *buf, u32 len)
+{
+	struct spi_device *spi = flash->spi;
+	struct gxspi_otp_info *otp = flash->info->otp;
+	u8 opcode;
+	u32 page_size, addr, flags, dummy;
+	struct spi_transfer t[2];
+	struct spi_message m;
+	int id;
+
+	if (otp == NULL)
+		return -1;
+
+	flags = otp->flags;
+	if (!len)
+		return 0;
+
+	if (offset + len > otp->total_size)
+		return -22;
+
+	addr = otp->start;
+	page_size = otp->region_size;
+
+	id = flash->info->jedec_id;
+	switch (id >> 16) {
+	case 0x1c:
+	case 0x20:
+	case 0xc2:
+	case 0xf8:
+		if (id == 0x204015 || id == 0x204016 || id == 0x204018) {
+			opcode = 0x48;
+			dummy = 1;
+		} else if (id == 0x206017 || id == 0x206018) {
+			opcode = 0x68;
+			dummy = 1;
+		} else {
+			opcode = 0x03;
+			dummy = 0;
+		}
+		break;
+	case 0x0b:
+	case 0x5e:
+	case 0x68:
+	case 0x85:
+	case 0xa1:
+	case 0xc8:
+	case 0xe0:
+	case 0xef:
+		opcode = 0x48;
+		dummy = 1;
+		break;
+	case 0x7f:
+		opcode = 0x4b;
+		dummy = 0;
+		break;
+	case 0x9d:
+		opcode = 0x68;
+		dummy = 1;
+		break;
+	default:
+		return -1;
+	}
+
+	spi_message_init(&m);
+	memset(t, 0, sizeof t);
+
+	t[0].tx_buf = flash->command;
+	t[0].len = flash->addr_width + 1 + dummy;
+	spi_message_add_tail(&t[0], &m);
+
+	t[1].rx_buf = buf;
+	t[1].len = len;
+	spi_message_add_tail(&t[1], &m);
+
+	spi_nor_wait_till_ready(spi);
+	gxspi_flash_otp_mode(flash, 1);
+
+	flash->command[0] = opcode;
+	spi_nor_addr2cmd(flash, (flags & 7) * page_size + addr + offset, flash->command);
+
+	spi_sync(spi, &m);
+
+	spi_nor_wait_till_ready(spi);
+	gxspi_flash_otp_mode(flash, 0);
+
+	return m.actual_length - m25p_cmdsz(flash) - dummy;
+}
+
+int gxspi_flash_otp_get_region_num(struct gxspi_flash *flash, u32 *num)
+{
+	struct gxspi_otp_info *otp = flash->info->otp;
+
+	if (otp == NULL)
+		return -1;
+
+	*num = otp->region_num;
+	return 0;
+}
+
+int gxspi_flash_otp_set_region(struct gxspi_flash *flash, u32 region)
+{
+	struct gxspi_otp_info *otp = flash->info->otp;
+
+	if (otp == NULL || region >= otp->region_num)
+		return -1;
+
+	otp->flags = (otp->flags & ~7) | region;
+	return 0;
+}
+
+int gxspi_flash_otp_get_region(struct gxspi_flash *flash, u32 *region)
+{
+	struct gxspi_otp_info *otp = flash->info->otp;
+
+	if (otp == NULL)
+		return -1;
+
+	*region = otp->flags & 7;
+	return 0;
+}
+
+int gxspi_flash_otp_get_size(struct gxspi_flash *flash, u32 *size)
+{
+	struct gxspi_otp_info *otp = flash->info->otp;
+
+	if (otp == NULL)
+		return -1;
+
+	*size = otp->total_size;
+	return 0;
 }

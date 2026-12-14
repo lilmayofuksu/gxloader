@@ -12,6 +12,7 @@ int gxspi_flash_otp_get_region_num(struct gxspi_flash *flash, u32 *num);
 int gxspi_flash_otp_set_region(struct gxspi_flash *flash, u32 region);
 int gxspi_flash_otp_get_region(struct gxspi_flash *flash, u32 *region);
 int gxspi_flash_otp_lock(struct gxspi_flash *flash);
+int gxspi_flash_otp_read(struct gxspi_flash *flash, u32 offset, u8 *buf, u32 len);
 int gxspi_flash_otp_get_size(struct gxspi_flash *flash, u32 *size);
 
 #endif
