@@ -1190,33 +1190,3 @@ exit:
 	return;
 }
 #endif
-
-///////////////////// COMMAND INIT LIST //////////////////////////////
-struct bootldr_command *command_list[] = {
-	CMD(partition),
-	CMD(boot),
-#if defined(CONFIG_ENABLE_FULLFUNCTION) && defined(CONFIG_ENABLE_NET)
-	CMD(config),
-#endif
-	CMD(flash),
-
-#if defined(CONFIG_ENABLE_FULLFUNCTION) && defined(CONFIG_ENABLE_MEMORY)
-	CMD(mem),
-	CMD(memtest),	
-	CMD(memcmp),
-	CMD(memcpy),
-#ifdef CONFIG_ENABLE_NET
-	CMD(net),
-#endif
-#ifdef CONFIG_ENABLE_USB
-	CMD(usb),
-#endif
-#endif
-	NULL,
-};
-
-void command_init(void)
-{
-	int i = 0;
-	while (command_list[i++]);
-}

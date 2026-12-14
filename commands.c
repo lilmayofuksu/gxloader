@@ -115,7 +115,7 @@ int do_command(int argc, const char **argv)
 	return 0;
 }
 
-extern int uart_try_getc(char *c);
+extern int uart_try_getc(char *c, int port);
 //////////////////////////////////////////////////////////////////
 static int abortboot(int bootdelay)
 {
@@ -135,11 +135,11 @@ static int abortboot(int bootdelay)
 		--bootdelay;
 		for (i=0; !abort && i<100; ++i)
 		{
-			if(!uart_try_getc(&tmp))
+			if(!uart_try_getc(&tmp, 0))
 			{
 				abort  = 1;          /* don't auto boot  */
 				bootdelay = 0;       /* no more delay    */
-				uart_try_getc(&tmp); /* consume input */
+				uart_try_getc(&tmp, 0); /* consume input */
 				break;
 			}
 
@@ -249,7 +249,6 @@ static void do_extern_cmd(void)
 	if (strncmp(auto_cmd, extern_cmd, strlen(extern_cmd)) == 0) {
 		printf("auto_cmd= %s\n", auto_cmd);
 		auto_cmd += strlen(extern_cmd) + 1;
-		show_prompt = '0';
 		exec_string(auto_cmd);
 	}
 }
@@ -258,13 +257,7 @@ int bootmenu(void)
 {
 	char *cmd;
 
-	command_init();
 	do_extern_cmd(); // run extern command, by jboot
-
-	// add for gdb debug to transfer cmdline
-	unsigned int bootstr_cmdline[2048/4] = {0};
-	extern void create_cmdline(const char*buf);
-	create_cmdline((const char*)bootstr_cmdline);
 
 	// if not abort run default command
 	if (abortboot(g_bootconfig.delay) == 0)
