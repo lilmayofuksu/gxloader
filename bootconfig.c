@@ -18,7 +18,10 @@ bootconfig_t g_bootconfig = {
 	.server    = INADDR_FROM_4INTS(0,0,0,0),
 	.dns       = 0x00000000,
 	.domain    = "localdomain.com",
-	.autocmd   = "boot",
+	/* gx6605s: Linux lives on the USB stick (uImage + gx6605s.dtb on its FAT
+	 * partition), not in a flash KERNEL partition, so autoboot runs bootusb.
+	 * If the stick is missing bootusb prints why and we fall to boot>. */
+	.autocmd   = "bootusb",
 	.tftp_port = IPPORT_TFTP,
 	.delay     = CONFIG_BOOTDELAY,
 };
