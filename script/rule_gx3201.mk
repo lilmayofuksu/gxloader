@@ -67,6 +67,8 @@ COBJS-y += common/decompress/zlib.o
 COBJS-y += common/decompress/zlib_inflate/inffast.o common/decompress/zlib_inflate/inflate.o common/decompress/zlib_inflate/inftrees.o
 
 COBJS-$(ENABLE_TEST) += test/gxloader_test.o
+COBJS-y += stubs_A1-partition.o
+COBJS-y += partition_search.o
 
 COBJS-$(ENABLE_OTA) += ota/gxota.o \
 		       board/gx3201/panel.o
