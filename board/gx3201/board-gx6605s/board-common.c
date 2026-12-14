@@ -8,72 +8,80 @@
 extern struct mulpin_config_s mulpin_table[];
 extern struct gpio_entry_bootloader g_gpio_table[];
 
+#define PINMUX_A	0xa030a13c
+#define PINMUX_B	0xa030a140
+#define PINMUX_C	0xa030a144
+#define PINMUX_D	0xa030a148
+#define PINMUX_CTRL	0xa030a14c
+
+#define PINMUX_SET(sel, val) do {					\
+	if ((sel) < 32)							\
+		REG_SET_CLR_BIT(PINMUX_A, (sel), (val));		\
+	else if ((sel) < 64)						\
+		REG_SET_CLR_BIT(PINMUX_B, (sel) - 32, (val));		\
+	else if ((sel) < 96)						\
+		REG_SET_CLR_BIT(PINMUX_C, (sel) - 64, (val));		\
+	else if ((sel) < 128)						\
+		REG_SET_CLR_BIT(PINMUX_D, (sel) - 96, (val));		\
+} while (0)
+
+#define PINMUX_GET(sel)							\
+	((sel) < 32 ? REG_GET_BIT(PINMUX_A, (sel)) :			\
+	 (sel) < 64 ? REG_GET_BIT(PINMUX_B, (sel) - 32) :		\
+	 (sel) < 96 ? REG_GET_BIT(PINMUX_C, (sel) - 64) :		\
+	 (sel) < 128 ? REG_GET_BIT(PINMUX_D, (sel) - 96) : 0)
+
+static int array_count;
+
 void mulpin_init(void)
 {
-	int i = 0;
-	int array_count = 0;
+	int i;
+	int pin126 = 0, pin127 = 0;
+	unsigned char b0, b1, b2, act_fun;
 
-	for(i = 0; i < ARRAY_MAX_COUNT; i++){
-		if((mulpin_table[i].side & mulpin_table[i].num & mulpin_table[i].sel0 \
-			& mulpin_table[i].sel1 & mulpin_table[i].fun) == ARRAY_END_FLAG) {
+	for (i = 0; i < ARRAY_MAX_COUNT; i++) {
+		if ((mulpin_table[i].num & mulpin_table[i].sel0 & mulpin_table[i].sel1
+			& mulpin_table[i].sel2 & mulpin_table[i].fun) == ARRAY_END_FLAG) {
 			array_count = i;
 			break;
 		}
 	}
 
-	for(i = 0; i < array_count; i++){
-		if(mulpin_table[i].fun != NOT_CONFIG){
+	for (i = 0; i < array_count; i++) {
+		if (mulpin_table[i].fun == NOT_CONFIG)
+			continue;
 
-			if(mulpin_table[i].sel0 < 32){
-				REG_SET_CLR_BIT(REG_PINMUX_PORTA, mulpin_table[i].sel0, mulpin_table[i].fun & 0x1);
-			}else if (mulpin_table[i].sel0 < 64){
-				REG_SET_CLR_BIT(REG_PINMUX_PORTB, mulpin_table[i].sel0 - 32, mulpin_table[i].fun & 0x1);
-			}else if (mulpin_table[i].sel0 < 96){
-				REG_SET_CLR_BIT(REG_PINMUX_PORTC, mulpin_table[i].sel0 - 64, mulpin_table[i].fun & 0x1);
-			}
-			if(mulpin_table[i].sel1 < 32){
-				REG_SET_CLR_BIT(REG_PINMUX_PORTA, mulpin_table[i].sel1, (mulpin_table[i].fun & 0x2) >> 1);
-			}else if (mulpin_table[i].sel1 < 64){
-				REG_SET_CLR_BIT(REG_PINMUX_PORTB, mulpin_table[i].sel1 - 32, (mulpin_table[i].fun & 0x2) >> 1);
-			}else if (mulpin_table[i].sel1 < 96){
-				REG_SET_CLR_BIT(REG_PINMUX_PORTC, mulpin_table[i].sel1 - 64, (mulpin_table[i].fun & 0x2) >> 1);
-			}
+		PINMUX_SET(mulpin_table[i].sel0, mulpin_table[i].fun & 0x1);
+		PINMUX_SET(mulpin_table[i].sel1, (mulpin_table[i].fun & 0x2) >> 1);
+		PINMUX_SET(mulpin_table[i].sel2, (mulpin_table[i].fun & 0x4) >> 2);
+
+		if (mulpin_table[i].num == 126) {
+			if (mulpin_table[i].fun == 2)
+				pin126 = 1;
+		} else if (mulpin_table[i].num == 127) {
+			if (mulpin_table[i].fun == 2)
+				pin127 = 1;
 		}
 	}
 
-/*	printf("REG_PINMUX_PORTA=0x%x.\n", *(volatile unsigned int*)REG_PINMUX_PORTA);
-	printf("REG_PINMUX_PORTB=0x%x.\n", *(volatile unsigned int*)REG_PINMUX_PORTB);
-	printf("REG_PINMUX_PORTC=0x%x.\n", *(volatile unsigned int*)REG_PINMUX_PORTC);*/
+	if (pin126 && pin127)
+		*(volatile unsigned int *)PINMUX_CTRL |= 1 << 27;
 
-	/* cmp the config fun & actual fun */
-	unsigned char lb, hb, act_fun;
-	for(i = 0; i < array_count; i++){
-		if(mulpin_table[i].fun != NOT_CONFIG){
-			act_fun = lb = hb = 0;
-			if(mulpin_table[i].sel0 < 32){
-				lb = REG_GET_BIT(REG_PINMUX_PORTA, mulpin_table[i].sel0);
-			}else if (mulpin_table[i].sel0 < 64){
-				lb = REG_GET_BIT(REG_PINMUX_PORTB, mulpin_table[i].sel0 - 32);
-			}else if (mulpin_table[i].sel0 < 96){
-				lb = REG_GET_BIT(REG_PINMUX_PORTC, mulpin_table[i].sel0 - 64);
-			}
-			if(mulpin_table[i].sel1 < 32){
-				hb = REG_GET_BIT(REG_PINMUX_PORTA, mulpin_table[i].sel1);
-			}else if (mulpin_table[i].sel1 < 64){
-				hb = REG_GET_BIT(REG_PINMUX_PORTB, mulpin_table[i].sel1 - 32);
-			}else if (mulpin_table[i].sel1 < 96){
-				hb = REG_GET_BIT(REG_PINMUX_PORTC, mulpin_table[i].sel1 - 64);
-			}
-			if((mulpin_table[i].sel0 == MULPIN_INVALID_VALUE) && (hb == 1))
-				lb = 1;
-			if(mulpin_table[i].sel1 == MULPIN_INVALID_VALUE)
-				hb = 0;
-			act_fun = (hb << 1) + lb;
-			if(act_fun != mulpin_table[i].fun){
-				printf("mulpin config error:(side=%d num=%d)config fun=%d, actual fun=%d.\n", \
-						mulpin_table[i].side, mulpin_table[i].num, mulpin_table[i].fun, act_fun);
-			}
-		}
+	for (i = 0; i < array_count; i++) {
+		if (mulpin_table[i].fun == NOT_CONFIG)
+			continue;
+
+		b0 = PINMUX_GET(mulpin_table[i].sel0);
+		b1 = PINMUX_GET(mulpin_table[i].sel1);
+		b2 = PINMUX_GET(mulpin_table[i].sel2);
+		if (mulpin_table[i].sel1 == MULPIN_INVALID_VALUE)
+			b1 = 0;
+		if (mulpin_table[i].sel2 == MULPIN_INVALID_VALUE)
+			b2 = 0;
+		act_fun = (b1 << 1) + b0 + (b2 << 2);
+		if (act_fun != mulpin_table[i].fun)
+			printf("mulpin config error:(chip_core_num=%d)config fun=%d, actual fun=%d.\n",
+					mulpin_table[i].num, mulpin_table[i].fun, act_fun);
 	}
 }
 
