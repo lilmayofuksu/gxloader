@@ -9,9 +9,6 @@
 #define DBG(...)
 #endif
 
-extern void *malloc_basic(int size);
-extern void free_basic(void *ptr);
-
 /*useful macros*/
 #define FRAG_END(f)  \
 	((struct qm_frag_end*)((char*)(f)+sizeof(struct qm_frag)+ \
@@ -61,9 +58,10 @@ extern void free_basic(void *ptr);
  */
 
 #define MEM_FRAG_AVOIDANCE
+#define QM_JOIN_FREE
 
 /* computes hash number for big buckets*/
-inline static unsigned long big_hash_idx(unsigned long s)
+static __attribute__((noinline)) unsigned long big_hash_idx(unsigned long s)
 {
 	int idx;
 	/* s is rounded => s = k*2^n (ROUNDTO=2^n) 
@@ -418,36 +416,3 @@ void qm_info(struct qm_block* qm, struct mem_info* info)
 	}
 	info->total_frags = total_frags;
 }
-
-unsigned char *page_malloc(unsigned long size)
-{
-	unsigned char *node;
-	unsigned char *tmp, *ret;
-
-#define PAGE_ALIGN (1 << 12)
-
-    unsigned int ssize = sizeof(void *) + size + PAGE_ALIGN;
-    unsigned int *p;
-
-    node = malloc_basic(ssize);
-    if(node == NULL){
-        return NULL;
-    }
-
-    tmp = node + sizeof(void *);
-
-    ret = (unsigned char *)((unsigned int)(tmp + PAGE_ALIGN - 1) & (~(unsigned int)( PAGE_ALIGN - 1)));
-    p   = (unsigned int *) (ret - 4);
-    *p  = (unsigned int)node;
-
-    return ret;
-}
-
-void page_free(unsigned char *p)
-{
-	if(p){
-		void *tmp = (void *)(*(unsigned int *)((unsigned int)p - 4));
-		if(tmp) free_basic(tmp);
-	}
-}
-
