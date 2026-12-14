@@ -429,74 +429,17 @@ unsigned int DENALI_CONFIG_PHY[26]  __attribute__((section(".sram"))) = {
 };
 
 
-/* HDMI 1080p60 bring-up, ported from Redline's videoout_config_main (mode code 9).
-   RMW on the DVE/clock/SVPU regs arch_init already set up, without bulk-writing the
-   DVE table (which stops the raster) and without any hardware-poll (so it can't hang). */
+/* VR(): raw 32-bit MMIO accessor, kept for the scan-line read-back below.
+   The 1080p60 video-source bring-up now lives in the readable gx_vpu.c
+   (gx_vpu_1080p60_init); it replaced the opaque Redline transliteration that
+   used to sit here (preserved in the project history and archived images). */
 #define VR(a) (*(volatile unsigned int *)(a))
-extern void gx_timer_delay_us(unsigned int us);
-extern void hdmi_tx_1080p60_init(void);
-static void dve24(int b,int v){ if(v) VR(0xA030A024)|=(1u<<b); else VR(0xA030A024)&=~(1u<<b); }
-static void srcsel(int b,int v){ if(v) VR(0xA030A170)|=(1u<<b); else VR(0xA030A170)&=~(1u<<b); }
-
-void hdmi_1080p60_init(void)
-{
-	unsigned int r, keep, fb; int k;
-
-	/* sub_93835850(9): reconfigure VPU_VOUT[0] */
-	keep = VR(0xA4804000) & 0x3E000000;
-	VR(0xA4804000) = 0xE;
-	r = VR(0xA4804000); r &= 0xFFF1FFFF; r |= (1u<<17)|(1u<<18); VR(0xA4804000) = r;
-	r = VR(0xA4804000); r = (r & 0xC1FFFFFF) | keep; VR(0xA4804000) = r;
-	VR(0xA4804000) |= (1u<<31);
-	VR(0xA4804070) |= (1u<<3)|(1u<<4);
-
-	/* switch2 DVE path for 1080p60 */
-	r = VR(0xA48000F4); r = (r & 0xFF00FFFF) | ((0x18u<<16) & 0xFF0000); VR(0xA48000F4) = r;
-	srcsel(5,0); dve24(7,0); dve24(6,1);
-	VR(0xA030A024) &= ~0x3Fu; VR(0xA030A024) |= 7;
-	dve24(7,1); dve24(7,0); srcsel(5,1);
-	dve24(8,0); dve24(9,0); dve24(10,0); dve24(11,0); dve24(11,1);
-	VR(0xA030A174) |= (1u<<25)|(1u<<26);
-
-	/* common tail */
-	VR(0xA030A00C) |= (1u<<28); VR(0xA030A00C) &= ~(1u<<28);     /* VPU hot-reset pulse */
-	gx_timer_delay_us(20000);
-	VR(0xA030A000) |= (1u<<7); gx_timer_delay_us(2000);          /* cold-reset bit7 pulse */
-	VR(0xA030A000) &= ~(1u<<7); gx_timer_delay_us(2000);
-	VR(0xA4804004) = 0x5A;
-	hdmi_tx_1080p60_init();                                      /* sub_9383597C(0x21): program HDMI TX encoder */
-	VR(0xA4800134) = 0x1F;                                       /* video DAC mode */
-	VR(0xA4900080) = 0xFFFF0000;
-	VR(0xA4800138) = 1;
-	VR(0xA4900050) |= (1u<<8)|(1u<<9);
-	VR(0xA4900074) = 0x23;
-	VR(0xA4900078)=0; VR(0xA4900078)=1; VR(0xA4900078)=0; VR(0xA4900078)=1; VR(0xA4900078)=0;
-	fb = 0x93ED0000;
-	for(k=0;k<3;k++){
-		VR(0xA4900000 + k*0x18) = 0x80000000u + fb;
-		VR(0xA4900004 + k*0x18) = 0x800002D0u + fb;
-		VR(0xA4900008 + k*0x18) = 0x80065400u + fb;
-		VR(0xA490000C + k*0x18) = 0x800656D0u + fb;
-	}
-	VR(0xA4900050) &= ~1u;
-	VR(0xA4900084) &= ~(1u<<31);
-	VR(0xA4900078)=1; VR(0xA4900078)=0;
-	/* svpucfg code9: output format = 1 */
-	r = VR(0xA4900050); r &= 0xE0FFFFFF; r |= (1u<<24); VR(0xA4900050) = r;
-	VR(0xA4900078)=1; VR(0xA4900078)=0;
-	VR(0xA4900050) |= (1u<<31);
-	VR(0xA4900078)=1; VR(0xA4900078)=0;
-	VR(0xA4900050) &= ~(1u<<1);
-	r = VR(0xA4900080); r &= 0xF800FFFF; r |= (1u<<25); VR(0xA4900080) = r;
-	r = VR(0xA4900068); r &= 0xF800FFFF; r |= (1u<<25); VR(0xA4900068) = r;
-	VR(0xA4900090) |= 1u;
-	VR(0xA4900078)=1; VR(0xA4900078)=0;
-}
+extern void gx_vpu_1080p60_init(void);
 
 void board_late_init(void)
 {
-	printf("hdmi: 1080p60 init (redline port) ...\n");
-	hdmi_1080p60_init();
+	printf("hdmi: 1080p60 video-source init ...\n");
+	gx_vpu_1080p60_init();
 	printf("hdmi: done scan=%x\n", VR(0xa48000e4));
 }
 
