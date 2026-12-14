@@ -1205,7 +1205,7 @@ struct gxspi_flash g_nor = {
 	.size = 0xffffffff,
 };
 
-int spi_flash_probe(int bus_num, u8 cs, u32 max_hz, int mode)
+int spi_flash_probe(int bus_num, int cs, u32 max_hz, int mode)
 {
 	spi_flash_dev.spi.chip_select = cs;
 	spi_flash_dev.spi.max_speed_hz = max_hz;
@@ -1300,24 +1300,24 @@ void spi_flash_sector_range(u32 addr, u32 len, u32 *start, u32 *end)
 	spi_nor_sector_range(&g_nor, addr, len, start, end);
 }
 
-int spi_flash_otp_lock(u32 region)
+int spi_flash_otp_get_lock(u8 *lock)
 {
-	return gxspi_flash_otp_lock(&g_nor, region);
+	return gxspi_flash_otp_get_lock(&g_nor, lock);
 }
 
-int spi_flash_otp_status(void)
+int spi_flash_otp_lock(void)
 {
-	return gxspi_flash_otp_status(&g_nor);
-}
-
-int spi_flash_otp_write(u32 addr, u8 *buf, u32 len)
-{
-	return gxspi_flash_otp_write(&g_nor, addr, buf, len);
+	return gxspi_flash_otp_lock(&g_nor);
 }
 
 int spi_flash_otp_read(u32 addr, u8 *buf, u32 len)
 {
 	return gxspi_flash_otp_read(&g_nor, addr, buf, len);
+}
+
+int spi_flash_otp_write(u32 addr, const u8 *buf, u32 len)
+{
+	return gxspi_flash_otp_write(&g_nor, addr, buf, len);
 }
 
 int spi_flash_otp_erase(void)

@@ -1,4 +1,5 @@
 #include "../flash/spinor/spi_nor.h"
+#include "flash.h"
 
 #define SPI_TX_DUAL	0x100
 
@@ -238,3 +239,52 @@ void spinor_register(void)
 {
 	spi_register_master(&gx_spi_master);
 }
+
+static int gx_spi_flash_get_info(int what)
+{
+	return spi_flash_get_info(what);
+}
+
+static void gx_spi_flash_erase(unsigned int addr, unsigned int len)
+{
+	spi_flash_erase(addr, len);
+}
+
+static void gx_spi_flash_chiperase(void)
+{
+	spi_flash_erase_chip();
+}
+
+static int gx_spi_flash_init(int cs)
+{
+	spi_nor_protect_init();
+	return spi_flash_probe(0, cs, 0, 0);
+}
+
+struct flash_op gxflash_spi_ops = {
+	.init			= gx_spi_flash_init,
+	.readdata		= spi_flash_read,
+	.chiperase		= gx_spi_flash_chiperase,
+	.erasedata		= gx_spi_flash_erase,
+	.eraseblock		= gx_spi_flash_erase,
+	.pageprogram		= spi_flash_write,
+	.reserved1		= spi_flash_wait_ready,
+	.calcblockrange		= spi_flash_sector_range,
+	.get_name		= spi_flash_get_name,
+	.get_info		= gx_spi_flash_get_info,
+	.getsize		= (void *)spi_flash_get_protect_type,
+	.write_protect_mode	= (void *)spi_flash_calc_range,
+	.write_protect_lock	= spi_flash_lock,
+	.write_protect_unlock	= spi_flash_unlock,
+	.write_protect_status	= spi_flash_lock_status_set,
+	.reserved2		= spi_flash_lock_status_get,
+	.otp_lock		= spi_flash_otp_lock,
+	.otp_status		= spi_flash_otp_get_lock,
+	.otp_erase		= spi_flash_otp_erase,
+	.otp_write		= (void *)spi_flash_otp_write,
+	.otp_read		= spi_flash_otp_read,
+	.otp_get_region		= spi_flash_otp_get_region_num,
+	.reserved3		= spi_flash_otp_get_region,
+	.reserved4		= spi_flash_otp_get_size,
+	.otp_set_region		= spi_flash_otp_set_region,
+};
