@@ -259,18 +259,23 @@ int spi_nor_lock_status_get(struct gxspi_flash *flash, int *status)
 
 void spi_nor_sector_range(struct gxspi_flash *flash, u32 addr, u32 len, u32 *start, u32 *end)
 {
-	u32 i, n, s;
+	u32 s, i, n;
 
 	n = flash->size >> 16;
 	*start = 0;
-	for (i = 0, s = 0; i < n; i++, s += 0x10000) {
+	if (!n)
+		return;
+	i = 0;
+	s = 0;
+	while (1) {
 		if (addr >= s && addr < s + 0x10000) {
 			*start = s;
 			break;
 		}
+		if (++i >= n)
+			return;
+		s += 0x10000;
 	}
-	if (i == n)
-		return;
 
 	addr = addr - 1 + len;
 	n = flash->size >> 16;
