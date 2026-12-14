@@ -701,3 +701,4 @@ endif
 $(COBJS-y) : include/config.h Makefile
 $(SOBJS-y) : include/config.h Makefile
 
+drivers/flash/spinor/spi_nor.o: CFLAGS := $(subst -Os,-O2,$(CFLAGS))
