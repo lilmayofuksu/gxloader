@@ -198,14 +198,14 @@ struct gpio_entry_bootloader g_gpio_table[] = {
 	{ARRAY_END_FLAG, ARRAY_END_FLAG, 0, 0, 0}
 };
 
-/* Board specific initialization routine */
 int board_init(void)
 {
-	*(volatile unsigned int*)0xa4900088 |= 1<<0; //av sel
-	*(volatile unsigned int*)0xa4900084 = 0x11; //video adc powerdown control
-
-	mulpin_init();
 	gpio_init();
+	mulpin_init();
 	return 0;
 }
 
+int board_check_upgrade(void)
+{
+	return -1;
+}

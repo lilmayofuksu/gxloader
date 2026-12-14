@@ -2,6 +2,7 @@
 
 /* GX6605S uses DDR2 (extracted + live-validated from the box's own loader) */
 #include "gx6605s_ddr2.h"
+#include "gxhwlib_registers.h"
 
 #define ARRAY_MAX_COUNT	1000
 extern struct mulpin_config_s mulpin_table[];
@@ -76,83 +77,158 @@ void mulpin_init(void)
 	}
 }
 
-#define GX_GPIO_TABLE_OFFSET        0x1c00 /* 7KB~8KB */
-
 void gpio_init(void)
 {
-	unsigned int i 				= 0;
-	unsigned int offs 			= 0;		/* 0~31 */
-	unsigned int entry_num 		= 0;
-	volatile struct gpio_register *gx_gpio_register;
-	struct gpio_table_header* sram_gpio_table_header 	= 
-		(struct gpio_table_header*)(SRAMBASE + GX_GPIO_TABLE_OFFSET);
-	struct gpio_entry_sram* sram_entry 			= 
-		(struct gpio_entry_sram*)(SRAMBASE + GX_GPIO_TABLE_OFFSET + sizeof(struct gpio_table_header));
+	unsigned int i;
+	unsigned int offs = 0;
+	unsigned int entry_num = 0;
+	unsigned int base = 0;
+	struct gpio_sram_table *sram = (struct gpio_sram_table *)GPIO_SRAM_TABLE;
 
-	for(i = 0; i < ARRAY_MAX_COUNT; i++){
-		if((g_gpio_table[i].vir_gpio & g_gpio_table[i].phy_gpio) == ARRAY_END_FLAG){
+	for (i = 0; i < ARRAY_MAX_COUNT; i++) {
+		if ((g_gpio_table[i].vir_gpio & g_gpio_table[i].phy_gpio) == ARRAY_END_FLAG) {
 			entry_num = i;
 			break;
 		}
 	}
 
-	/* initialize the header for later use */
-	sram_gpio_table_header->chip_type 		= 0x3201;
-	sram_gpio_table_header->entry_num 		= entry_num;
-	if(entry_num == 0)
-		sram_gpio_table_header->valid 			= 0;
+	sram->magic = GPIO_SRAM_MAGIC;
+	sram->entry_num = entry_num;
+	if (entry_num == 0)
+		sram->valid = 0;
 	else
-		sram_gpio_table_header->valid 			= 1;
+		sram->valid = 1;
 
-	/* flush all gpios as input/no irq/low level irq/no inverse mode, clearing all possible interrupts */
-	for (i = 0; i < 3; i++)
-	{
-		switch(i){
-			case 0:
-				gx_gpio_register = (volatile struct gpio_register*)(REG_BASE_gpio1);
-				break;
-			case 1:
-				gx_gpio_register = (volatile struct gpio_register*)(REG_BASE_gpio2);
-				break;
-			case 2:
-				gx_gpio_register = (volatile struct gpio_register*)(REG_BASE_gpio3);
-				break;
-			default:
-				break;
-		}
-	}
+	for (i = 0; i < entry_num; i++) {
+		memcpy(&sram->entry[i], &g_gpio_table[i], sizeof(struct gpio_entry_bootloader));
 
-	for (i = 0; i < entry_num; i++)
-	{ 
-		/* copy info into sram */
-		sram_entry[i].vir_gpio = g_gpio_table[i].vir_gpio;
-		sram_entry[i].phy_gpio = g_gpio_table[i].phy_gpio;
-
-		/* initialize gpio */
 		if (!g_gpio_table[i].config_valid)
 			continue;
 
 		if (g_gpio_table[i].phy_gpio < 32) {
-			gx_gpio_register = (volatile struct gpio_register*)(REG_BASE_gpio1);
+			base = REG_BASE_gpio1;
 			offs = g_gpio_table[i].phy_gpio;
-		} else if(g_gpio_table[i].phy_gpio < 64) {
-			gx_gpio_register = (volatile struct gpio_register*)(REG_BASE_gpio2);
+		} else if (g_gpio_table[i].phy_gpio < 64) {
+			base = REG_BASE_gpio2;
 			offs = g_gpio_table[i].phy_gpio - 32;
-		} else if(g_gpio_table[i].phy_gpio < 96) {
-			gx_gpio_register = (volatile struct gpio_register*)(REG_BASE_gpio3);
+		} else if (g_gpio_table[i].phy_gpio < 96) {
+			base = REG_BASE_gpio3;
 			offs = g_gpio_table[i].phy_gpio - 64;
 		} else
-			printf("file(%s) line(%d):gpio parameters error.\n", __FILE__, __LINE__);
+			printf("file(%s) line(%d):gpio parameters error.\n", "board/gx6605s/board-common.c", 172);
 
-		if (g_gpio_table[i].io_mode)
-		{
-			gx_gpio_register->rGPIO_EPDDR |= 1 << offs;
+		if (g_gpio_table[i].io_mode) {
+			((volatile struct gpio_register *)base)->rGPIO_EPDDR |= 1 << offs;
 			if (g_gpio_table[i].output_value)
-				gx_gpio_register->rGPIO_EPBSET = 1 << offs;
+				((volatile struct gpio_register *)base)->rGPIO_EPBSET = 1 << offs;
 			else
-				gx_gpio_register->rGPIO_EPBCLR = 1 << offs;
+				((volatile struct gpio_register *)base)->rGPIO_EPBCLR = 1 << offs;
 		}
 	}
+}
+
+#define TS_CLK_REG	(*(volatile unsigned int *)0xa030a174)
+#define TS_CFG_REG	(*(volatile unsigned int *)0xa40036d4)
+
+int gx_ts_config(int ts_port, int enable, int pin_sel, int clk_pol, int valid_pol, int sync_pol, int mode)
+{
+	if (ts_port == 1) {
+		if (enable) {
+			TS_CLK_REG |= 1 << 11;
+			if (mode == 1)
+				TS_CLK_REG &= ~(1 << 14);
+			else if (mode == 0)
+				TS_CLK_REG |= 1 << 14;
+			TS_CFG_REG &= ~(7 << 24);
+			TS_CFG_REG |= pin_sel << 24;
+			TS_CFG_REG |= 1 << 9;
+		} else
+			TS_CFG_REG &= ~(1 << 9);
+		if (clk_pol)
+			TS_CFG_REG &= ~(1 << 1);
+		else
+			TS_CFG_REG |= 1 << 1;
+		if (valid_pol)
+			TS_CFG_REG &= ~(1 << 13);
+		else
+			TS_CFG_REG |= 1 << 13;
+		if (sync_pol)
+			TS_CFG_REG |= 1 << 5;
+		else
+			TS_CFG_REG &= ~(1 << 5);
+	} else if (ts_port == 2) {
+		if (enable) {
+			TS_CLK_REG |= 1 << 12;
+			if (mode == 1)
+				TS_CLK_REG &= ~(1 << 15);
+			else if (mode == 0)
+				TS_CLK_REG |= 1 << 15;
+			TS_CFG_REG &= ~(7 << 28);
+			TS_CFG_REG |= pin_sel << 28;
+			TS_CFG_REG |= 1 << 10;
+		} else
+			TS_CFG_REG &= ~(1 << 10);
+		if (clk_pol)
+			TS_CFG_REG &= ~(1 << 2);
+		else
+			TS_CFG_REG |= 1 << 2;
+		if (valid_pol)
+			TS_CFG_REG &= ~(1 << 14);
+		else
+			TS_CFG_REG |= 1 << 14;
+		if (sync_pol)
+			TS_CFG_REG |= 1 << 6;
+		else
+			TS_CFG_REG &= ~(1 << 6);
+	} else if (ts_port == 3) {
+		if (enable) {
+			TS_CLK_REG |= 1 << 13;
+			if (mode == 1)
+				TS_CLK_REG &= ~(1 << 16);
+			else if (mode == 0)
+				TS_CLK_REG |= 1 << 16;
+			TS_CFG_REG &= ~(7 << 20);
+			TS_CFG_REG |= pin_sel << 20;
+			TS_CFG_REG |= 1 << 8;
+		} else
+			TS_CFG_REG &= ~(1 << 8);
+		if (clk_pol)
+			TS_CFG_REG &= ~(1 << 0);
+		else
+			TS_CFG_REG |= 1 << 0;
+		if (valid_pol)
+			TS_CFG_REG &= ~(1 << 12);
+		else
+			TS_CFG_REG |= 1 << 12;
+		if (sync_pol)
+			TS_CFG_REG |= 1 << 4;
+		else
+			TS_CFG_REG &= ~(1 << 4);
+	} else {
+		printf("ts_port=%d not support, please input 1/2/3.\n", ts_port);
+		return -1;
+	}
+
+	return 0;
+}
+
+unsigned int g_vdac_gain0;
+unsigned int g_vdac_gain1;
+
+void gx_video_dac_init(void)
+{
+	*(volatile unsigned int *)0xa4904000 &= ~(0x1f << 25);
+	*(volatile unsigned int *)0xa4904000 |= g_vdac_gain0 << 25;
+	*(volatile unsigned int *)0xa4904000 &= ~(0x1f << 17);
+	*(volatile unsigned int *)0xa4904000 |= 0 << 17;
+	*(volatile unsigned int *)0xa4804000 &= ~(0x1f << 25);
+	*(volatile unsigned int *)0xa4804000 |= g_vdac_gain1 << 25;
+	*(volatile unsigned int *)0xa4804070 &= ~(0xff << 16);
+	*(volatile unsigned int *)0xa4804070 |= 0x10 << 16;
+	*(volatile unsigned int *)0xa4800140 = 0;
+	*(volatile unsigned int *)0xa4800144 = 0;
+	*(volatile unsigned int *)0xa4800148 = 0x10000;
+	*(volatile unsigned int *)0xa480014c = 0;
 }
 
 /* denali_config.c / h5tq2g63bfr_h9.c */

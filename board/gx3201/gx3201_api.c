@@ -343,12 +343,6 @@ void HandleDabort(void)
 	while (1);
 }
 
-#ifdef CONFIG_ENABLE_NET
-static void gx_setup_net(void)
-{
-}
-#endif
-
 void gx_print_allregisters(void)
 {
 }
@@ -359,21 +353,21 @@ void gx_print_allregisters(void)
  *
  * *************************************************/
 
-void arch_init(void)
+void cmdline_append(const char *str);
+int gx_ts_config(int ts_port, int enable, int pin_sel, int clk_pol, int valid_pol, int sync_pol, int mode);
+void gx_video_dac_init(void);
+
+void gx_chip_cmdline(void)
 {
-#if !defined(CONFIG_ENABLE_GDB_DEBUG) && !defined(CONFIG_GX6605S)
-	/* gx6605s: stage1 mini-PLL already set CPU/DDR/UART clocks. The gx3201 full
-	   controller re-switches the clock source (0x30A170) with no PLL-lock poll
-	   (0x30A0E8) AND gates the denali_phy DDR clock (MPEG_CLK_INHIBIT_1SET bit29),
-	   which is fatal while executing from DRAM. Redline does not run it here. */
-	gx_setup_pll_full_controller();
-#endif
-
-	board_init();
-
-#ifdef CONFIG_ENABLE_NET
-	gx_setup_net();
-#endif
+	cmdline_append("chipid=0x6605");
 }
 
-
+void arch_init(void)
+{
+	gx_setup_pll_full_controller();
+	gx_ts_config(1, 0, 0, 0, 0, 0, 1);
+	gx_ts_config(2, 0, 0, 0, 0, 0, 1);
+	board_init();
+	gx_chip_cmdline();
+	gx_video_dac_init();
+}
