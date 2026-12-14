@@ -412,25 +412,3 @@ static int sflash_init(int verbose)
 	return s_sflash_info.index;
 }
 
-struct flash_op gxflash_spi_ops =
-{
-	.init                = sflash_init,
-	.readdata            = sflash_readdata,
-	.getsize             = sflash_getsize,
-#ifdef CONFIG_ENABLE_FULLFUNCTION
-	.write_protect_mode  = sflash_write_protect_mode,
-	.write_protect_status= sflash_write_protect_status,
-	.write_protect_lock  = sflash_write_protect_lock,
-	.write_protect_unlock= sflash_write_protect_unlock,
-	.chiperase           = sflash_chiperase,
-	.erasedata           = sflash_erasedata,
-	.pageprogram         = sflash_pageprogram,
-	.test                = NULL,
-	.calcblockrange      = sflash_calcblockrange,
-	.badinfo             = NULL,
-	.pageprogram_yaffs2  = NULL,
-	.readoob             = NULL,
-	.writeoob            = NULL
-#endif
-};
-

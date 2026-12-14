@@ -29,7 +29,7 @@ SECTIONS {
 	{
 		. = ALIGN(4);
 		__commands_begin = .;
-		*(.data.commands)
+		KEEP(*(.data.commands))
 		. = ALIGN(4);
 		__commands_end = .;
 		*(.text*)

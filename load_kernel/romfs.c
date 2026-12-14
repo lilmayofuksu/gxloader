@@ -111,6 +111,16 @@ file_hdr *romfs_lookup(unsigned int *romfs, const char *name, file_hdr * hdrprev
 #define ROMFS_MAGIC_1 ('-' + ('r'<<8) + ('o'<<16) + ('m'<<24))
 #define ROMFS_MAGIC_2 ('1' + ('f'<<8) + ('s'<<16) + ('-'<<24))
 
+static int romfs_header_size(void)
+{
+	return 8;
+}
+
+static int romfs_image_size(void)
+{
+	return 0;
+}
+
 static unsigned int load_gz(file_hdr * hdr, unsigned int addr)
 {
 	unsigned char *filename = (unsigned char *)hdr;
@@ -139,30 +149,27 @@ static unsigned int load_gz(file_hdr * hdr, unsigned int addr)
 	return src_len;
 }
 
-static int romfs_check_magic(struct part_info *part)
+static int romfs_check_magic(void *buf)
 {
 	unsigned int magic[2];
-	partition_read(part->partition, 0, magic, sizeof(magic));
-	return ((magic[0] == ROMFS_MAGIC_1) && (magic[1] == ROMFS_MAGIC_2));
+	memcpy(magic, buf, sizeof(magic));
+	return ((magic[0] == ROMFS_MAGIC_1) && (magic[1] == ROMFS_MAGIC_2)) ? 0 : -1;
 }
 
-static u32 romfs_load_kernel(struct part_info *part, const char *kernel_filename)
+static int romfs_load_kernel(unsigned long *dest, void *buf, const char *kernel_filename)
 {
 	file_hdr *hdr;
-	printf("romfs_load_kernel.\n");
-	part->priv = page_malloc(part->partition->total_size);
-	partition_read(part->partition, 0, part->priv, part->partition->total_size);
-	if ((hdr = romfs_lookup(part->priv, kernel_filename, NULL)) && load_gz(hdr, part->dest))
+	printf("romfs_load file %s.\n", kernel_filename);
+	if ((hdr = romfs_lookup(buf, kernel_filename, NULL)) && load_gz(hdr, *dest))
 		return true;
-	else{
-		page_free(part->priv);
+	else
 		return false;
-	}
 }
 
 struct kernel_loader romfs_load = {
+	.header_size = romfs_header_size,
 	.check_magic = romfs_check_magic,
+	.image_size  = romfs_image_size,
 	.load_kernel = romfs_load_kernel,
 	.name        = "romfs"
 };
-

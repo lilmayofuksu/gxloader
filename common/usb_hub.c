@@ -150,6 +150,8 @@ static struct usb_hub_device *usb_hub_allocate(void)
 }
 
 #define MAX_TRIES 5
+#define HUB_SHORT_RESET_TIME 20
+#define HUB_LONG_RESET_TIME 200
 
 static inline char *portspeed(int portstatus)
 {
@@ -167,12 +169,13 @@ int hub_port_reset(struct usb_device *dev, int port,
 	int tries;
 	ALLOC_CACHE_ALIGN_BUFFER(struct usb_port_status, portsts, 1);
 	unsigned short portstatus, portchange;
+	int delay = HUB_SHORT_RESET_TIME;
 
 	USB_HUB_PRINTF("hub_port_reset: resetting port %d...\n", port);
 	for (tries = 0; tries < MAX_TRIES; tries++) {
 
 		usb_set_port_feature(dev, port + 1, USB_PORT_FEAT_RESET);
-		mdelay(200);
+		mdelay(delay);
 
 		if (usb_get_port_status(dev, port + 1, portsts) < 0) {
 			USB_HUB_PRINTF("get_port_status failed status %lX\n",
@@ -192,14 +195,10 @@ int hub_port_reset(struct usb_device *dev, int port,
 			(portstatus & USB_PORT_STAT_CONNECTION) ? 1 : 0,
 			(portstatus & USB_PORT_STAT_ENABLE) ? 1 : 0);
 
-		if ((portchange & USB_PORT_STAT_C_CONNECTION) ||
-		    !(portstatus & USB_PORT_STAT_CONNECTION))
-			return -1;
-
 		if (portstatus & USB_PORT_STAT_ENABLE)
 			break;
 
-		mdelay(200);
+		delay = HUB_LONG_RESET_TIME;
 	}
 
 	if (tries == MAX_TRIES) {
@@ -220,6 +219,7 @@ void usb_hub_port_connect_change(struct usb_device *dev, int port)
 	struct usb_device *usb;
 	ALLOC_CACHE_ALIGN_BUFFER(struct usb_port_status, portsts, 1);
 	unsigned short portstatus;
+	unsigned int tries = 0;
 
 	/* Check status */
 	if (usb_get_port_status(dev, port + 1, portsts) < 0) {
@@ -244,36 +244,43 @@ void usb_hub_port_connect_change(struct usb_device *dev, int port)
 		if (!(portstatus & USB_PORT_STAT_CONNECTION))
 			return;
 	}
-	mdelay(200);
+	for (;;) {
+		tries++;
+		if (hub_port_reset(dev, port, &portstatus) < 0) {
+			printf("cannot reset port %i!?\n", port + 1);
+			if (tries <= MAX_TRIES)
+				continue;
+			return;
+		}
 
-	/* Reset the port */
-	if (hub_port_reset(dev, port, &portstatus) < 0) {
-		printf("cannot reset port %i!?\n", port + 1);
-		return;
-	}
+		/* Allocate a new device struct for it */
+		usb = usb_alloc_new_device(dev->controller);
 
-	mdelay(200);
+		if (portstatus & USB_PORT_STAT_HIGH_SPEED)
+			usb->speed = USB_SPEED_HIGH;
+		else if (portstatus & USB_PORT_STAT_LOW_SPEED)
+			usb->speed = USB_SPEED_LOW;
+		else
+			usb->speed = USB_SPEED_FULL;
 
-	/* Allocate a new device struct for it */
-	usb = usb_alloc_new_device(dev->controller);
+		dev->children[port] = usb;
+		usb->parent = dev;
+		usb->portnr = port + 1;
+		/* Run it through the hoops (find a driver, etc) */
+		if (usb_new_device(usb) == 0)
+			return;
 
-	if (portstatus & USB_PORT_STAT_HIGH_SPEED)
-		usb->speed = USB_SPEED_HIGH;
-	else if (portstatus & USB_PORT_STAT_LOW_SPEED)
-		usb->speed = USB_SPEED_LOW;
-	else
-		usb->speed = USB_SPEED_FULL;
-
-	dev->children[port] = usb;
-	usb->parent = dev;
-	usb->portnr = port + 1;
-	/* Run it through the hoops (find a driver, etc) */
-	if (usb_new_device(usb)) {
-		/* Woops, disable the port */
+		if (tries > MAX_TRIES) {
+			/* Woops, disable the port */
+			usb_free_device();
+			dev->children[port] = NULL;
+			USB_HUB_PRINTF("hub: disabling port %d\n", port + 1);
+			usb_clear_port_feature(dev, port + 1,
+					       USB_PORT_FEAT_ENABLE);
+			return;
+		}
 		usb_free_device();
 		dev->children[port] = NULL;
-		USB_HUB_PRINTF("hub: disabling port %d\n", port + 1);
-		usb_clear_port_feature(dev, port + 1, USB_PORT_FEAT_ENABLE);
 	}
 }
 
@@ -430,12 +437,10 @@ static int usb_hub_configure(struct usb_device *dev)
 			portstatus = le16_to_cpu(portsts->wPortStatus);
 			portchange = le16_to_cpu(portsts->wPortChange);
 
-			if ((portchange & USB_PORT_STAT_C_CONNECTION) ==
-				(portstatus & USB_PORT_STAT_CONNECTION))
+			if ((portchange & USB_PORT_STAT_C_CONNECTION) &&
+			    (portstatus & USB_PORT_STAT_CONNECTION))
 				break;
-
-			mdelay(100);
-		} while (get_timer(start) < CONFIG_SYS_HZ * 10);
+		} while (get_timer(start) < CONFIG_SYS_HZ);
 
 		if (ret < 0)
 			continue;

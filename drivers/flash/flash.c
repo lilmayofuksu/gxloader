@@ -14,142 +14,121 @@
 #include "flash.h"
 #include "spinor/sflash.h"
 #include "stdio.h"
+#include "string.h"
 
 static struct flash_op *flash_ops = NULL;
 
-extern struct flash_op gxflash_nand_ops;
 extern struct flash_op gxflash_spi_ops;
-extern struct flash_op gxflash_nor_ops;
-extern struct flash_op gxflash_spinand_ops;
 
-inline int gxflash_init(void)
+void driver_list_init(void);
+void spinor_register(void);
+
+int gxflash_init(void)
 {
-	int ret     = -1;
-	int verbose = 0;
+	int ret;
 
-#ifdef CONFIG_ENABLE_NANDFLASH
-	ret = gxflash_nand_ops.init(verbose);
-	if (ret >= 0)
-		flash_ops = &gxflash_nand_ops;
-#endif
+	driver_list_init();
+	spinor_register();
 
-#ifdef CONFIG_ENABLE_SPINAND
-	ret = gxflash_spinand_ops.init(verbose);
-	if (ret >= 0)
-		flash_ops = &gxflash_spinand_ops;
-#endif
-
-#ifdef CONFIG_ENABLE_SFLASH
-	ret = gxflash_spi_ops.init(verbose);
+	ret = gxflash_spi_ops.init(0);
 	if (ret >= 0)
 		flash_ops = &gxflash_spi_ops;
-#endif
-
-	if(ret == -1)
+	else if (ret == -1)
 		printf("error: gxflash init failed.\n");
 
 	return ret;
 }
 
-inline int gxflash_readdata(unsigned int addr, unsigned char *data, unsigned int len)
+int gxflash_readdata(unsigned int addr, unsigned char *data, unsigned int len)
 {
-	if(flash_ops->readdata != NULL)
+	if (flash_ops->readdata != NULL)
 		return flash_ops->readdata(addr, data, len);
 	else
 		return -1;
 }
 
-inline void gxflash_chiperase (void)
+void gxflash_get_real_offset(unsigned int start, unsigned int offset, unsigned int *real)
 {
-	if(flash_ops->chiperase != NULL)
+	if (flash_ops->get_real_offset != NULL)
+		flash_ops->get_real_offset(start, offset, real);
+	else
+		*real = offset;
+}
+
+void gxflash_chiperase(void)
+{
+	if (flash_ops->chiperase != NULL)
 		flash_ops->chiperase();
 }
 
-inline void gxflash_erasedata(unsigned int addr, unsigned int len)
+void gxflash_erasedata(unsigned int addr, unsigned int len)
 {
-	if(flash_ops->erasedata != NULL)
+	if (flash_ops->erasedata != NULL)
 		flash_ops->erasedata(addr, len);
 }
 
-inline int gxflash_pageprogram(unsigned int addr, unsigned char *data, unsigned int len)
+void gxflash_eraseblock(unsigned int addr, unsigned int len)
 {
-	if(flash_ops->pageprogram != NULL)
+	if (flash_ops->erasedata != NULL)
+		flash_ops->eraseblock(addr, len);
+}
+
+int gxflash_pageprogram(unsigned int addr, unsigned char *data, unsigned int len)
+{
+	if (flash_ops->pageprogram != NULL)
 		return flash_ops->pageprogram(addr, data, len);
 	else
 		return -1;
 }
 
-inline void gxflash_test(int argc, char *argv[])
+void gxflash_test(int argc, char *argv[])
 {
-	if(flash_ops->test != NULL)
+	if (flash_ops->test != NULL)
 		flash_ops->test(argc, argv);
 }
 
-inline void gxflash_calcblockrange(unsigned int addr, unsigned int len, unsigned int *pstart, unsigned int *pend)
+void gxflash_calcblockrange(unsigned int addr, unsigned int len, unsigned int *pstart, unsigned int *pend)
 {
-	if(flash_ops->calcblockrange != NULL)
+	if (flash_ops->calcblockrange != NULL)
 		flash_ops->calcblockrange(addr, len, pstart, pend);
 }
 
-inline int gxflash_badinfo(void)
+int gxflash_badinfo(void)
 {
-	if(flash_ops->badinfo != NULL)
+	if (flash_ops->badinfo != NULL)
 		return flash_ops->badinfo();
 	else
 		return -1;
 }
 
-inline int gxflash_pageprogram_yaffs2(unsigned int addr, unsigned char *data, unsigned int len)
+int gxflash_pageprogram_yaffs2(unsigned int addr, unsigned char *data, unsigned int len)
 {
-	if(flash_ops->pageprogram_yaffs2 != NULL)
+	if (flash_ops->pageprogram_yaffs2 != NULL)
 		return flash_ops->pageprogram_yaffs2(addr, data, len);
-	else
-		return -1;
+
+	printf("func(%s) is NULL, please check.\n", __func__);
+	return -1;
 }
 
-inline int gxflash_readoob(unsigned int addr, unsigned char *data, unsigned int len)
+char *gxflash_get_name(void)
 {
-	if(flash_ops->readoob != NULL)
-		return flash_ops->readoob(addr, data, len);
+	if (flash_ops->get_name != NULL)
+		return flash_ops->get_name();
 	else
-		return -1;
+		return NULL;
 }
 
-inline int gxflash_writeoob(unsigned int addr, unsigned char *data, unsigned int len)
+int gxflash_get_info(int type)
 {
-	if(flash_ops->writeoob != NULL)
-		return flash_ops->writeoob(addr, data, len);
-	else
-		return -1;
-}
-
-unsigned int gxflash_getsize(void)
-{
-	if(flash_ops->getsize != NULL)
-		return flash_ops->getsize();
-	else
-		return -1;
-}
-
-int gxflash_write_protect_mode(void)
-{
-	if(flash_ops->write_protect_mode != NULL)
-		return flash_ops->write_protect_mode();
-	else
-		return -1;
-}
-
-int gxflash_write_protect_status(void)
-{
-	if(flash_ops->write_protect_status != NULL)
-		return flash_ops->write_protect_status();
+	if (flash_ops->get_info != NULL)
+		return flash_ops->get_info(type);
 	else
 		return -1;
 }
 
 int gxflash_write_protect_lock(unsigned long addr)
 {
-	if(flash_ops->write_protect_lock != NULL)
+	if (flash_ops->write_protect_lock != NULL)
 		return flash_ops->write_protect_lock(addr);
 	else
 		return -1;
@@ -157,80 +136,124 @@ int gxflash_write_protect_lock(unsigned long addr)
 
 int gxflash_write_protect_unlock(void)
 {
-	if(flash_ops->write_protect_unlock != NULL)
+	if (flash_ops->write_protect_unlock != NULL)
 		return flash_ops->write_protect_unlock();
 	else
 		return -1;
 }
 
-void flash_switch_type(int flag)
-{
-	int ret = -1;
-	int verbose = 0;
-	extern void flash_switch_patch(int flag);
-	flash_switch_patch(flag);
-	switch(flag){
-		case 0:
-#ifdef CONFIG_ENABLE_SFLASH
-			ret = gxflash_spi_ops.init(verbose);
-			if(ret >= 0){
-				flash_ops = &gxflash_spi_ops;
-				printf("flash driver switch to spinor flash.\n");
-			}else
-				printf("error: flash driver switch to spinor failed.\n");
-#else
-			printf("not enable spi nor flash, can't switch.\n");
-#endif
-			break;
-		case 1:
-#ifdef CONFIG_ENABLE_SPINAND
-			ret = gxflash_spinand_ops.init(verbose);
-			if(ret >= 0){
-				flash_ops = &gxflash_spinand_ops;
-				printf("flash driver switch to spinand flash.\n");
-			}else
-				printf("error: flash driver switch to spinand failed.\n");
-#else
-			printf("not enable spi nand flash, can't switch.\n");
-#endif
-			break;
-		case 2:
-#ifdef CONFIG_ENABLE_NANDFLASH
-			ret = gxflash_nand_ops.init(verbose);
-			if(ret >= 0){
-				flash_ops = &gxflash_nand_ops;
-				printf("flash driver switch to nand flash.\n");
-			}else
-				printf("error: flash driver switch to nand failed.\n");
-#else
-			printf("not enable nand flash, can't switch.\n");
-#endif
-			break;
-		default:
-			printf("flash switch flag not support.\n");
-			break;
-	}
-}
-
 int flash_get_type(void)
 {
-
-#ifdef CONFIG_ENABLE_SFLASH
-	if(flash_ops == &gxflash_spi_ops)
+	if (flash_ops == &gxflash_spi_ops)
 		return 0;
-#endif
-
-#ifdef CONFIG_ENABLE_SPINAND
-	if(flash_ops == &gxflash_spinand_ops)
-		return 1;
-#endif
-
-#ifdef CONFIG_ENABLE_NANDFLASH
-	if(flash_ops == &gxflash_nand_ops)
-		return 2;
-#endif
 
 	printf("error: flash get type failed.\n");
 	return -1;
 }
 
+void flash_switch_type(int flag)
+{
+	int ret;
+
+	if (flag == flash_get_type())
+		return;
+
+	switch (flag) {
+	case 0:
+		ret = gxflash_spi_ops.init(0);
+		if (ret >= 0) {
+			flash_ops = &gxflash_spi_ops;
+			printf("flash driver switch to spinor flash.\n");
+		} else
+			printf("error: flash driver switch to spinor failed.\n");
+		break;
+	case 1:
+		printf("not enable spi nand flash, can't switch.\n");
+		break;
+	case 2:
+		printf("not enable nand flash, can't switch.\n");
+		break;
+	case 3:
+		printf("not enable spi nor flash or extend nor flash, can't switch.\n");
+		break;
+	default:
+		printf("flash switch flag not support.\n");
+		break;
+	}
+}
+
+int flash_get_device_map(char *map)
+{
+	if (map == NULL) {
+		printf("error: point is null when get flash device map!");
+		return -1;
+	}
+
+	memset(map, 0, 3);
+	map[0] = 1;
+	return 0;
+}
+
+int gxflash_otp_lock(void)
+{
+	if (flash_ops->otp_lock != NULL)
+		return flash_ops->otp_lock();
+	else
+		return -1;
+}
+
+int gxflash_otp_status(unsigned char *status)
+{
+	if (flash_ops->otp_status != NULL)
+		return flash_ops->otp_status(status);
+	else
+		return -1;
+}
+
+int gxflash_otp_erase(void)
+{
+	if (flash_ops->otp_erase != NULL)
+		return flash_ops->otp_erase();
+	else
+		return -1;
+}
+
+int gxflash_otp_read(unsigned int addr, unsigned char *data, unsigned int len)
+{
+	if (flash_ops->otp_read != NULL)
+		return flash_ops->otp_read(addr, data, len);
+	else
+		return -1;
+}
+
+int gxflash_otp_write(unsigned int addr, unsigned char *data, unsigned int len)
+{
+	if (flash_ops->otp_write != NULL)
+		return flash_ops->otp_write(addr, data, len);
+	else
+		return -1;
+}
+
+int gxflash_otp_get_region(unsigned int *region)
+{
+	if (flash_ops->otp_get_region != NULL)
+		return flash_ops->otp_get_region(region);
+	else
+		return -1;
+}
+
+int gxflash_otp_set_region(unsigned int region)
+{
+	if (flash_ops->otp_set_region != NULL)
+		return flash_ops->otp_set_region(region);
+	else
+		return -1;
+}
+
+unsigned int gxflash_getsize(void)
+{
+	if (flash_ops->getsize != NULL)
+		return flash_ops->getsize();
+	else
+		return -1;
+}

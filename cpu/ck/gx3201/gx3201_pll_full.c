@@ -9,7 +9,7 @@ static void USB_SetSuspendM(void)
 	*(volatile unsigned int *)(CONFIG_BASE_MMU+CONFIG_USB2_CONFIG) &= ~(1<<26);
 }
 
-static void USB_ClrSuspendM(void)
+void USB_ClrSuspendM(void)
 {
 	*(volatile unsigned int *)(CONFIG_BASE_MMU+CONFIG_USB1_CONFIG) |= (1<<10);
 	*(volatile unsigned int *)(CONFIG_BASE_MMU+CONFIG_USB1_CONFIG) |= (1<<26);
@@ -30,15 +30,56 @@ static void USB_ClrPhyReset(void)
 	*(volatile unsigned int *)(CONFIG_BASE_MMU+CONFIG_USB2_CONFIG) &= ~(1<<28);
 }
 
+#define REG(off) (*(volatile unsigned int *)(GX_REG_VIRTUAL_BASE1 + (off)))
+
+extern int gx_reg_read(unsigned int addr, unsigned int mask);
+extern int gx_otp_read(unsigned int addr, unsigned int len, unsigned char *buf);
+
+void gx6605s_usb_phy_config(void)
+{
+	REG(0x4300000) = 0x1c;
+	REG(0x430000c) = 0;
+	REG(0x4300010) = 0xe2;
+	REG(0x4300014) = 0x9f;
+	REG(0x4300018) = 0xcd;
+	REG(0x430001c) &= ~(1<<1);
+	REG(0x4300024) = 0xcc;
+	REG(0x4300028) = 2;
+	REG(0x4300040) = 0x1c;
+	REG(0x430004c) = 0;
+	REG(0x4300050) = 0xe2;
+	REG(0x4300054) = 0x9f;
+	REG(0x4300058) = 0xcd;
+	REG(0x430005c) &= ~(1<<1);
+	REG(0x4300064) = 0xcc;
+	REG(0x4300068) = 2;
+}
+
 /* usb.c */
 void USB_Init(void)
 {
-	DTO_Config(12, 10845877, 1);
+	if ((gx_reg_read(0xa0f8000c, 0xffff) >> 11) & 7) {
+		REG(0x4340000) = 0x1c;
+		REG(0x4340008) = 0x7c;
+		REG(0x4340014) = 0xac;
+		REG(0x4340018) = 5;
+		REG(0x4340400) = 0x1c;
+		REG(0x4340408) = 0x7c;
+		REG(0x4340414) = 0xac;
+		REG(0x4340418) = 5;
+	} else
+		gx6605s_usb_phy_config();
 
-	//*(volatile unsigned int*)(CONFIG_BASE+CONFIG_CLOCK_DIV_CONFIG2) |= (1<<4)|(1<<5);
-	*(volatile unsigned int*)(CONFIG_BASE_MMU + CONFIG_SOURCE_SEL2) |= 1 | (1<<1) | (1<<2) | (1<<3) | (1<<4) | (1<<5);
-	*(volatile unsigned int*)(CONFIG_BASE_MMU + CONFIG_USB_CONFIG)  |= (1<<25) | (1<<31) | (0x20<<8) | (0x20<<20) | (0x20<<26) | (0xf<<16);
-	*(volatile unsigned int*)(CONFIG_BASE_MMU + CONFIG_USB3_CONFIG) |= (1<<25) | (0x20<<20);
+	*(volatile unsigned int*)(CONFIG_BASE_MMU + 0x17c) &= ~(1<<31);
+	*(volatile unsigned int*)(CONFIG_BASE_MMU + 0x17c) |= (1<<31);
+	*(volatile unsigned int*)(CONFIG_BASE_MMU + 0x17c) &= ~(0x3f<<24);
+	*(volatile unsigned int*)(CONFIG_BASE_MMU + 0x17c) |= (3<<24);
+	*(volatile unsigned int*)(CONFIG_BASE_MMU + 0x17c) &= ~(1<<30);
+	*(volatile unsigned int*)(CONFIG_BASE_MMU + 0x17c) |= (1<<30);
+
+	*(volatile unsigned int*)(CONFIG_BASE_MMU + CONFIG_SOURCE_SEL2) |= 1 | (1<<1) | (1<<2) | (1<<3) | (1<<4);
+	*(volatile unsigned int*)(CONFIG_BASE_MMU + CONFIG_USB_CONFIG)  |= (1<<25) | (1<<31) | (0x20<<8) | (0x20<<20) | (0xf<<16);
+	*(volatile unsigned int*)(CONFIG_BASE_MMU + CONFIG_USB3_CONFIG) |= (1<<25);
 
 	USB_SetSuspendM();
 	USB_SetPhyReset();
@@ -54,25 +95,16 @@ static struct pll_dto {
 	unsigned int div;
 	unsigned int sel;
 } dto_table[] = {
-	{0  , 0          , 1 << 26} ,  // Ethernet clock
-	{7  , 0x07f91ab8 , 1 << 16} ,  // GA 		148MHZ
-//	{6  , 0x0cc48677 , 1 << 15} ,  // Audio decoder 237MHZ
-	{6  , 0x05d1745d , 1 << 15} ,  // Audio decoder 108MHZ
-//	{8  , 0x07f91ab8 , 1 << 17} ,  // DemuxSys 	148MHz
-	{8  , 0x091ab875 , 1 << 17} ,  // DemuxSys 	169MHz
-//	{8  , 0x05d1745d , 1 << 17} ,  // DemuxSys 	108MHz
-//	{8  , 0x04c00000 , 1 << 17} ,  // DemuxSys 	<108MHz
-//	{8  , 0x02e8ba2e , 1 << 17} ,  // DemuxSys 	54MHz
-//	{8  , 0x02f8ba2e , 1 << 17} ,  // DemuxSys 	>54MHz
-//	{8  , 0x019DBCC5 , 1 << 17} ,  // DemuxSys 	30MHz
-	{9  , 0x05d1745d , 1 << 18} ,  // DemuxStc 	108MHz
-//	{3  , 0x07f91ab8 , 1 << 12} ,  // Video 	141Mhz
-//	{3  , 0x0a9ce01c , 1 << 12} ,  // Video  	197Mhz
-	{3  , 0x0227a65b , 1 << 12} ,  // Video  	40Mhz
-	{4  , 0x07f91ab8 , 1 << 13} ,  // JPEG	 	148MHZ
-	{5  , 0x07f91ab8 , 1 << 14} ,  // PP		148MHZ
-	{10 , 0x01745d17 , 1 << 19} ,  // APB2_0 	27MHZ
-};	
+	{7  , 0x08000000 , 1 << 16} ,
+	{8  , 0x091ab875 , 1 << 17} ,
+	{9  , 0x05d1745d , 1 << 18} ,
+	{3  , 0x0a9ce01c , 1 << 12} ,
+	{4  , 0x08000000 , 1 << 13} ,
+	{6  , 0x0cc48677 , 1 << 15} ,
+	{1  , 0x04a7904a , 1 << 1} ,
+	{2  , 0x04a7904a , 1 << 1} ,
+	{5  , 0x08000000 , 1 << 14} ,
+};
 
 /* only for hardware usb test */
 void EHCI_Test(void)
@@ -102,92 +134,154 @@ void EHCI_Test(void)
 	while(1);
 }
 
+void gx6605s_clear_ana_regs(void)
+{
+	REG(0x48040cc) = 0;
+	REG(0x48040dc) = 0;
+	REG(0x49040cc) = 0;
+	REG(0x49040dc) = 0;
+}
+
+#define SEL	REG(0x30a170)
+#define SEL2	REG(0x30a174)
+#define DIV	REG(0x30a024)
+#define DIV2	REG(0x30a178)
+#define R17C	REG(0x30a17c)
+#define ADC	REG(0x30a200)
+
 void gx_setup_pll_full_controller(void)
 {
 	int i;
-
-	/* dvb channel */
-#ifdef DVB_CHANNEL_S2
-	//PLL_Config(PLL_DVB_CONFIG_BASE + GX_REG_VIRTUAL_BASE1, 728000000);
-	PLL_Config(PLL_DVB_CONFIG_BASE + GX_REG_VIRTUAL_BASE1, 256000000);
-#elif defined(DVB_CHANNEL_C)
-	*(volatile unsigned int*)(CONFIG_BASE_MMU+CONFIG_SOURCE_SEL2) |= (1<<20);
-	//PLL_Config(PLL_DVB_CONFIG_BASE + GX_REG_VIRTUAL_BASE1, 57600000);
-#else
-#error "you must define the macro of DVB_CHANNEL_S2/C"
-#endif
-
-	/* audio */
-	PLL_Config(PLL_AUD_CONFIG_BASE + GX_REG_VIRTUAL_BASE1, 98304000);
-	*(volatile unsigned int*)(CONFIG_BASE_MMU+CONFIG_SOURCE_SEL) &= ~(1);
-	*(volatile unsigned int*)(CONFIG_BASE_MMU+CONFIG_SOURCE_SEL) |= (1<<1);
-	*(volatile unsigned int*)(CONFIG_BASE_MMU+CONFIG_CLOCK_DIV_CONFIG) &=~(1<<31);
-	*(volatile unsigned int*)(CONFIG_BASE_MMU+CONFIG_CLOCK_DIV_CONFIG) |= (1<<31);
-	*(volatile unsigned int*)(CONFIG_BASE_MMU+CONFIG_CLOCK_DIV_CONFIG) |= (1<<31)|(0<<24);
-	*(volatile unsigned int*)(CONFIG_BASE_MMU+CONFIG_CLOCK_DIV_CONFIG) |= (1<<31)|(0<<24)|(1<<30);
-	*(volatile unsigned int*)(CONFIG_BASE_MMU+CONFIG_CLOCK_DIV_CONFIG) |= (1<<31)|(0<<24);	
+	unsigned char trim;
 
 	for (i=0; i < sizeof(dto_table) / sizeof(struct pll_dto); i++) {
 		if (dto_table[i].dto != 0)
 			DTO_Config(dto_table[i].dto, dto_table[i].div, 1);
-		*(volatile unsigned int*)(CONFIG_BASE_MMU + CONFIG_SOURCE_SEL) |= dto_table[i].sel;
+		SEL |= dto_table[i].sel;
 	}
-	*(volatile unsigned int *)(CONFIG_BASE_MMU + CONFIG_MPEG_CLK_INHIBIT_1SET) = (1<<5);//hdmi
-//	*(volatile unsigned int *)(CONFIG_BASE_MMU + CONFIG_MPEG_CLK_INHIBIT_1SET) = (1<<6);//video_pixel1_double
-//	*(volatile unsigned int *)(CONFIG_BASE_MMU + CONFIG_MPEG_CLK_INHIBIT_1SET) = (1<<7);//_video_pixel1
-//	*(volatile unsigned int *)(CONFIG_BASE_MMU + CONFIG_MPEG_CLK_INHIBIT_1SET) = (1<<10);//jpeg_decoder
-	*(volatile unsigned int *)(CONFIG_BASE_MMU + CONFIG_MPEG_CLK_INHIBIT_1SET) = (1<<21);//usb_12m
 
-	*(volatile unsigned int *)(CONFIG_BASE_MMU + CONFIG_MPEG_CLK_INHIBIT_1SET) = (1<<26);//ahb_usb
-	*(volatile unsigned int *)(CONFIG_BASE_MMU + CONFIG_MPEG_CLK_INHIBIT_1SET) = (1<<29);//denali_phy
-	
-#ifdef DVB_CHANNEL_S2
-	// DVB S2
-	*(volatile unsigned int *)(CONFIG_BASE_MMU + CONFIG_SOURCE_SEL2) |= (1<<16);
+	if ((gx_reg_read(0xa0f8000c, 0xffff) >> 11) & 7) {
+		DTO_Config(13, 0x0aaaaaaa, 1);
+		SEL2 |= (1<<23);
+		SEL2 |= (1<<22);
+	}
 
-	//*(volatile unsigned int *)(CONFIG_BASE_MMU + CONFIG_CLOCK_DIV_CONFIG2) |=  (6 << 8) | (4<<16) | (2<<24);
-	*(volatile unsigned int *)(CONFIG_BASE_MMU + CONFIG_CLOCK_DIV_CONFIG2) |=  (14 << 8) | (14<<16) | (6<<24);
-	*(volatile unsigned int *)(CONFIG_BASE_MMU + CONFIG_CLOCK_DIV_CONFIG2) |=  (1 << 15);
-	*(volatile unsigned int *)(CONFIG_BASE_MMU + CONFIG_CLOCK_DIV_CONFIG2) &= ~(1 << 15);
-	
-	*(volatile unsigned int *)(CONFIG_BASE_MMU + CONFIG_CLOCK_DIV_CONFIG ) |=  (1 << 23);
-	*(volatile unsigned int *)(CONFIG_BASE_MMU + CONFIG_CLOCK_DIV_CONFIG)  &= ~(1 << 23);
-	*(volatile unsigned int *)(CONFIG_BASE_MMU + CONFIG_CLOCK_DIV_CONFIG)  |=  (1 << 23);
+	SEL |= (1<<15);
+	DIV &= ~(1<<31);
+	DIV |= (1<<31);
+	DIV &= ~(0x3f<<23);
+	DIV |= (7<<23);
+	DIV &= ~(1<<30);
+	DIV |= (1<<30);
 
-	//ADC
-	*(volatile unsigned int *)(CONFIG_BASE_MMU + CONFIG_ADC) = (4<<8) | (3<<11) | (1<<4) | (1<<6) | (1<<5);
-	*(volatile unsigned int *)(CONFIG_BASE_MMU + CONFIG_ADC) = (4<<8) | (3<<11) | (1<<4) | (1<<6) | (1<<5) | 3;
-	SDelay(10);
-	*(volatile unsigned int *)(CONFIG_BASE_MMU + CONFIG_ADC) = (4<<8) | (3<<11) | (1<<4) | (1<<6) | (1<<5) | 3 | (1<<7);
+	SEL |= (1<<0);
+	R17C &= ~(1<<7);
+	R17C |= (1<<7);
+	R17C &= ~0x3f;
+	R17C |= 19;
+	R17C &= ~(1<<6);
+	R17C |= (1<<6);
 
-	*(volatile unsigned int *)(CONFIG_BASE_MMU + CONFIG_MPEG_HOT_RST_NORM) |= (1<<12);
-	SDelay(10);
-	*(volatile unsigned int *)(CONFIG_BASE_MMU + CONFIG_MPEG_HOT_RST_NORM) &=~(1<<12);
-#elif defined(DVB_CHANNEL_C)
-	// DVB C
-	*(volatile unsigned int*)(CONFIG_BASE_MMU+CONFIG_SOURCE_SEL) |= (1<<27);
-	*(volatile unsigned int*)(CONFIG_BASE_MMU+CONFIG_SOURCE_SEL2) |= (1<<17);
-	*(volatile unsigned int*)(CONFIG_BASE_MMU+CONFIG_SOURCE_SEL2) &=~(1<<18);
-	
-	/* close dvb-s2*/
-	*(volatile unsigned int *)(CONFIG_BASE_MMU + CONFIG_SOURCE_SEL2) |= (1<<16);
-	*(volatile unsigned int *)(CONFIG_BASE_MMU + CONFIG_CLOCK_DIV_CONFIG)  &= ~(1 << 23);
+	SEL |= (1<<2);
+	REG(0x30a018) |= (1<<30);
+	DIV &= ~(1<<6);
+	DIV |= (1<<6);
+	DIV &= ~0x3f;
+	DIV |= 7;
+	DIV &= ~(1<<7);
+	DIV |= (1<<7);
 
-	//ADC
-	*(volatile unsigned int *)(CONFIG_BASE_MMU + CONFIG_ADC) = (4<<8)|(3<<11)|(1<<4)|(1<<6)|(1<<5)|(1<<14);
-	*(volatile unsigned int *)(CONFIG_BASE_MMU + CONFIG_ADC) = (4<<8)|(3<<11)|(1<<4)|(1<<6)|(1<<5)|3|(1<<14);
-	SDelay(10);
-	//*(volatile unsigned int *)(CONFIG_BASE+CONFIG_ADC) = (4<<8)|(3<<11)|(1<<4)|(1<<6)|(1<<5)|3|(1<<7);
-#else
-#error "you must define the macro of DVB_CHANNEL_S2/C"
-#endif
+	DIV &= ~(1<<20);
+	DIV |= (1<<20);
+	DIV &= ~(0x3f<<12);
+	DIV |= (42<<12);
+	DIV &= ~(1<<19);
+	DIV |= (1<<19);
 
-	// USB
+	SEL |= (1<<5);
+	SEL &= ~(1<<6);
+	DIV &= ~(7<<8);
+	DIV |= (5<<8);
+	DIV &= ~(1<<11);
+	DIV |= (1<<11);
+
+	SEL2 &= ~(3<<26);
+	SEL2 |= (3<<26);
+	SEL2 &= ~(1<<25);
+	SEL2 |= (1<<25);
+	SEL2 |= (1<<5);
+	SEL2 &= ~(1<<6);
+	SEL2 &= ~(1<<6);
+
+	SEL |= (1<<8);
+	trim = 0;
+	gx_otp_read(0x103, 1, &trim);
+	if ((signed char)trim < 0) {
+		trim &= 0x3f;
+		REG(0x4800130) = (trim << 24) | (trim << 16) | trim | (trim << 8);
+	} else
+		REG(0x4800130) = 0x23232323;
+
+	SEL2 |= (1<<11);
+	SEL2 |= (1<<14);
+	R17C &= ~(1<<15);
+	R17C |= (1<<15);
+	R17C &= ~(0x3f<<8);
+	R17C |= (3<<8);
+	R17C &= ~(1<<14);
+	R17C |= (1<<14);
+
+	SEL2 |= (1<<21);
+	SEL2 |= (1<<20);
+	DIV2 &= ~(1<<12);
+	DIV2 |= (1<<12);
+	DIV2 &= ~(0x3f<<4);
+	DIV2 |= (9<<4);
+	DIV2 &= ~(1<<11);
+	DIV2 |= (1<<11);
+
+	SEL |= (1<<30);
+	DIV2 &= ~(1<<21);
+	DIV2 |= (1<<21);
+	DIV2 &= ~(0x3f<<13);
+	DIV2 |= (8<<13);
+	DIV2 &= ~(1<<20);
+	DIV2 |= (1<<20);
+
+	SEL |= (1<<29);
+	DIV2 &= ~(1<<30);
+	DIV2 |= (1<<30);
+	DIV2 &= ~(0x3f<<22);
+	DIV2 |= (4<<22);
+	DIV2 &= ~(1<<29);
+	DIV2 |= (1<<29);
+
+	SEL |= (1<<27);
+	SEL2 |= (1<<10);
+	SEL |= (1<<31);
+
+	ADC &= ~(0xff<<10);
+	ADC |= (0x80<<10);
+	ADC &= ~(0x1f<<2);
+	ADC |= (6<<2);
+	ADC &= ~(0x1f<<24);
+	ADC |= (0x1d<<24);
+	ADC |= (7<<29);
+	ADC &= ~((3<<18) | (1<<8));
+	ADC |= (1<<8);
+	ADC &= ~(3<<22);
+	ADC &= ~(1<<29);
+	ADC |= (1<<29);
+	ADC |= (3<<18);
+	ADC |= (1<<7) | (1<<20);
+
+	REG(0x30a1f0) &= ~(1<<0);
+	REG(0x30a1f0) |= (1<<1);
+	REG(0x30a1f0) &= ~(7<<4);
+	REG(0x30a1f0) &= ~(0xf<<8);
+	REG(0x30aa04) |= (1<<28);
+	REG(0x30aa04) &= ~(1<<27);
+
+	gx6605s_clear_ana_regs();
 	USB_Init();
-	//EHCI_Test();
-
-	//FIXME
-//	while(!((*(volatile unsigned int*)0x00400004) & 0x80));
-//	*(volatile unsigned int*)0x00400008 = 'U';
 }
-

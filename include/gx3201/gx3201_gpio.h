@@ -59,5 +59,16 @@ struct gpio_entry_sram {
 	unsigned short reserved;
 };
 
+#define GPIO_SRAM_TABLE		0xa0102000
+#define GPIO_SRAM_MAGIC		0x6770696F
+
+struct gpio_sram_table {
+	unsigned int magic;
+	unsigned char valid;
+	unsigned char entry_num;
+	unsigned short reserved;
+	struct gpio_entry_bootloader entry[0];
+};
+
 #endif
 

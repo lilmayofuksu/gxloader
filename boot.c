@@ -32,7 +32,6 @@ extern unsigned long g_end_time;
 #endif
 
 extern unsigned long dram_size;
-extern struct partition_table flash_entry;
 extern void boot_ecos(u32 addr);
 extern void boot_linux(unsigned int addr);
 
@@ -52,30 +51,64 @@ void mem_printf(char *buf, size_t mem) {
 	sprintf(buf, fmt[id], mem);
 }
 
-void partition_info_cmdline(char *cmdline_addr) {
+#define CMDLINE_MAGIC	0xa2a25441
+static unsigned int bootstr_cmdline[2048/4];
+
+void cmdline_append(const char *str)
+{
+	struct tag *params = (struct tag *)bootstr_cmdline;
+
+	strcat(params->u.cmdline.cmdline, str);
+	strcat(params->u.cmdline.cmdline, " ");
+}
+
+void create_cmdline(const char *cmdline)
+{
+	struct tag *params = (struct tag *)bootstr_cmdline;
+	const char *buf;
+
+	params->hdr.tag = 0x54410003; /* MAGIC */
+	params->hdr.size = 512;
+
+	cmdline_append(cmdline);
+
+	params = tag_next(params);
+
+	params->hdr.tag = 0x0;
+	params->hdr.size = 0;
+
+	buf = (const char *)bootstr_cmdline;
+	/* use for gdb debug to transfer cmdline */
+	asm volatile(
+		"lrw	r7, %0\n\t"
+		"mtcr	r7, ss2\n\t"
+		"ld	r7, %1\n\t"
+		"mtcr	r7, ss3\n\t"
+		:
+		:"i"(CMDLINE_MAGIC),"m"(buf)
+		:"r7"
+	);
+}
+
+void partition_info_cmdline(struct partition_table *tbl, char *cmdline_addr)
+{
 	int i;
 
 	/* no partition */
-	if(flash_entry.count == 0){
+	if (tbl->count == 0)
 		return;
-	}
 
-#ifdef CONFIG_ENABLE_SFLASH
-	sprintf(cmdline_addr, " mtdparts=m25p80:");
-#elif (defined(CONFIG_ENABLE_NANDFLASH) || defined(CONFIG_ENABLE_SPINAND))
-	sprintf(cmdline_addr, " mtdparts=gx320x:");
-#endif
-	for(i = 0; i < flash_entry.count; i++){
-		if (flash_entry.tables[i].file_system_type == HIDE)
+	for (i = 0; i < tbl->count; i++) {
+		if (tbl->tables[i].file_system_type == HIDE)
 			continue;
-		mem_printf(cmdline_addr + strlen(cmdline_addr), flash_entry.tables[i].total_size);
+		mem_printf(cmdline_addr + strlen(cmdline_addr), tbl->tables[i].total_size);
 		strcat(cmdline_addr, "@");
-		mem_printf(cmdline_addr + strlen(cmdline_addr), flash_entry.tables[i].start_addr);
+		mem_printf(cmdline_addr + strlen(cmdline_addr), tbl->tables[i].start_addr);
 
-		sprintf(cmdline_addr + strlen(cmdline_addr), "(%s),", flash_entry.tables[i].name);
+		sprintf(cmdline_addr + strlen(cmdline_addr), "(%s),", tbl->tables[i].name);
 	}
 
-	cmdline_addr[strlen(cmdline_addr) -1 ] = '\0';
+	cmdline_addr[strlen(cmdline_addr) - 1] = ';';
 }
 
 void setup_start_tag(struct tag *params)
@@ -121,7 +154,7 @@ void setup_end_tag(struct tag *params)
 	params->hdr.size = 0;
 }
 
-static void rtc_printf(void)
+void rtc_printf(void)
 {
 #ifdef CONFIG_ENABLE_RTC
 	g_end_time = gxos_get_rtc_time_ms();
@@ -189,59 +222,102 @@ int memsize_parse(unsigned long *p_act_size)
 	return 0;
 }
 
-#define CMDLINE_MAGIC	0xa2a25441
-void create_cmdline(const char *buf)
+extern struct partition_table *flash_entry[];
+extern int flash_get_type(void);
+extern void flash_switch_type(int type);
+extern int flash_get_device_map(char *map);
+extern int partition_mtd_count(struct partition_table *tbl);
+
+void mtdparts_init(void)
 {
-#ifdef CONFIG_ENABLE_CMDLINE
-	struct tag *params;
-	params = (struct tag*)buf;
-	params->hdr.tag = 0x54410003; /* MAGIC */
-	params->hdr.size = 1024;
+	char map[3];
+	char mtdparts_end[] = "mtdparts_end";
+	char *p, *tail, *tmp, *mtdparts;
+	int type;
 
-	/* cmdline */
-	strcpy(params->u.cmdline.cmdline, CONFIG_CMDLINE_VALUE);
+	type = flash_get_type();
+	flash_get_device_map(map);
 
-	if (strstr(params->u.cmdline.cmdline, "root=") == NULL) {
-		char root[42];
+	{
+		char end_str[] = "mtdparts_end ";
 
-		struct partition_info *p = partition_get("rootfs");
-
+		p = strstr((char *)bootstr_cmdline + 8, "m25p80_extend=1");
 		if (p == NULL)
-			p = partition_get("kernel");
-		if (p) {
-			sprintf(root, " root=/dev/mtdblock%d", p->mtd_id);
-			strcat(params->u.cmdline.cmdline, root);
+			p = strstr((char *)bootstr_cmdline + 8, "mtdparts=");
+		if (p != NULL) {
+			tail = strstr((char *)bootstr_cmdline + 8, end_str) + strlen(end_str);
+			tmp = malloc(strlen(tail) + 1);
+			strcpy(tmp, tail);
+			memset(p, 0, strlen(p));
+			strcpy(p, tmp);
+			free(tmp);
 		}
-
 	}
-	/* partition_info commandline */
-	partition_info_cmdline(params->u.cmdline.cmdline + strlen(params->u.cmdline.cmdline));
 
-	params = tag_next(params);
+	if (strstr((char *)bootstr_cmdline + 8, "root=") == NULL) {
+		const int root_len = 42;
+		char root[root_len];
+		struct partition_info *part;
 
-	params->hdr.tag = 0x0;
-	params->hdr.size = 0;
+		memset(root, 0, root_len);
+		part = partition_get("rootfs");
+		if (part == NULL)
+			part = partition_get("root");
+		if (part) {
+			char dev_map[3];
+			int offset = 0;
+			int cur = flash_get_type();
 
-	/* use for gdb debug to transfer cmdline */
-	asm volatile(
-		"lrw	r7, %0\n\t"
-		"mtcr	r7, ss2\n\t"
-		"ld	r7, %1\n\t"
-		"mtcr	r7, ss3\n\t"
-		:
-		:"i"(CMDLINE_MAGIC),"m"(buf)
-		:"r7"
-	);
-#endif
+			flash_get_device_map(dev_map);
+			if (cur == 0) {
+				if (dev_map[2] == 1)
+					offset = partition_mtd_count(flash_entry[2]);
+			} else if (cur == 1) {
+				if (dev_map[0] == 1)
+					offset = partition_mtd_count(flash_entry[0]);
+				if (dev_map[2] == 1)
+					offset += partition_mtd_count(flash_entry[2]);
+			}
+			sprintf(root, "root=/dev/mtdblock%d", part->mtd_id + offset);
+			cmdline_append(root);
+		}
+	}
+
+	mtdparts = malloc(2048);
+	if (mtdparts == NULL) {
+		printf("error: malloc fail! file: %s, line: %d\n", __FILE__, 486);
+		return;
+	}
+	memset(mtdparts, 0, 2048);
+	strcat(mtdparts, "mtdparts=");
+	if (map[0] == 1) {
+		flash_switch_type(0);
+		strcat(mtdparts, "m25p80:");
+		partition_info_cmdline(flash_entry[0], mtdparts);
+	}
+	if (map[1] == 1) {
+		flash_switch_type(1);
+		strcat(mtdparts, "spi_nand:");
+		partition_info_cmdline(flash_entry[1], mtdparts);
+	} else if (map[2] == 1) {
+		flash_switch_type(2);
+		strcat(mtdparts, "gx320x:");
+		partition_info_cmdline(flash_entry[2], mtdparts);
+	}
+	mtdparts[strlen(mtdparts) - 1] = '\0';
+	cmdline_append(mtdparts);
+	cmdline_append(mtdparts_end);
+	flash_switch_type(type);
+	free(mtdparts);
 }
 
 void run_kernel(u32 addr)
 {
-	unsigned int bootstr_cmdline[2048/4] = {0}; // use u32 to ensure align 4
-	create_cmdline((const char*)bootstr_cmdline);
 	void (*theKernel) ( unsigned int, char*) = (void (*) (unsigned int, char*))addr;
+
+	rtc_printf();
 	dcache_flush();
-	icache_flush();  /* invalidate I-cache before kernel jump (gen+redline; verify 0x31 on HW) */
+	icache_flush();
 	(*theKernel)(CMDLINE_MAGIC, (char *)bootstr_cmdline);  /* MAGIC */
 }
 
@@ -338,38 +414,90 @@ void run_kernel(u32 addr)
 
 #endif
 
+#define KERNEL_MAX_SIZE		0x3f60000
+
 int doboot_kernel(struct partition_info *partition)
 {
 	const char *kernel_names[] = {
+		"ecos.bin.lzma",
 		"ecos.bin.gz",
 		"vmlinux",
-		"ota.bin.gz",
 		NULL,
 	};
-	unsigned long loadaddr_kernel = LOAD_KERNEL_ADDR;
 
 	if (partition != NULL) {
 		struct part_info part;
-		int id = 0;
+		unsigned char *buf;
+		unsigned int size;
+		int id = 0, ret;
 
 		part.partition = partition;
-		part.dest = loadaddr_kernel;
+		part.dest = LOAD_KERNEL_ADDR;
+		partition->main_size = partition->total_size - partition->reserve_size;
+		if (partition->main_size > KERNEL_MAX_SIZE) {
+			printf("error:partiton_size(0x%x) > max kernel dramsize(0x%x).\n", partition->main_size, KERNEL_MAX_SIZE);
+			return -1;
+		}
 
 		/* clears decompress section, if not, will fail for GX3200 boot */
-		memset((int *)loadaddr_kernel, 0, partition->total_size * 3);
+		memset((void *)LOAD_KERNEL_ADDR, 0, 0xc00000);
 
+		size = part.partition->main_size;
+		if (get_image_buf() == NULL) {
+			buf = page_malloc(size);
+			if (buf == NULL) {
+				printf("page malloc kernel_image_buf failed : %s %s %d\n", __FILE__, __func__, 979);
+				return -1;
+			}
+			partition_read(part.partition, 0, buf, size);
+			set_image_buf(buf);
+		}
+
+		strcmp(partition->name, "OTA");
 		while (kernel_names[id]) {
-			if (loader_file(&part, kernel_names[id]) == 0) {
-				rtc_printf();
+			if (get_image_buf())
+				ret = loader_buffer(&part, kernel_names[id], get_image_buf(), 0);
+			else
+				ret = loader_file(&part, kernel_names[id], 0);
+			if (ret == 0) {
 				run_kernel(part.dest);
 				return 0;
 			}
 			id++;
 		}
+
+		printf("not find image/fs, read partition directly.\n");
+		if (get_image_buf()) {
+			memcpy((void *)part.dest, get_image_buf(), part.partition->main_size);
+			run_kernel(part.dest);
+			return 0;
+		}
+		partition_read(part.partition, 0, (void *)part.dest, part.partition->main_size);
+		run_kernel(part.dest);
+		return 0;
 	}
 	printf("No found kernel partition!!!\n");
 
 	return -1;
+}
+
+void doboot(int argc, const char **argv)
+{
+	const char *name = "KERNEL";
+	struct partition_info *partition;
+
+	if (argc > 1) {
+		if (strncasecmp(argv[1], "OTA", 7) == 0)
+			printf("warning: entry ota failed, entry kernel!\n");
+		else
+			name = argv[1];
+	}
+
+	partition = partition_get(name);
+	if (partition == NULL)
+		printf("error: no partition found\n");
+	else
+		doboot_kernel(partition);
 }
 
 #ifdef CONFIG_ENABLE_LOGO
@@ -390,7 +518,7 @@ void gx_show_logo(void)
 		if((logo_max_size < part.partition->total_size) && (strcmp(logo_partition_name, PARTITION_LOGO) == 0))
 			printf("warning:logo_max_size(0x%x) < partition->total_size(0x%x).\n", logo_max_size, part.partition->total_size);
 		part.dest = (u32)page_malloc(logo_max_size);
-		loader_file(&part, logo_file_name);
+		loader_file(&part, logo_file_name, 0);
 		platform_show_logo((u8*)part.dest, logo_max_size, g_cvbs_mode, g_ypbpr_hdmi_mode);
 		page_free((u8*)part.dest);
 	}

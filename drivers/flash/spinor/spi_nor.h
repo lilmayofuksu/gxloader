@@ -32,6 +32,13 @@ struct spi_device {
 
 #define SPI_RX_DUAL	0x400
 
+struct spi_board_dev {
+	int bus_num;
+	struct spi_device spi;
+};
+
+int spi_register_device(struct spi_board_dev *dev);
+
 struct spi_transfer {
 	const void *tx_buf;
 	void *rx_buf;
@@ -162,5 +169,56 @@ int spi_nor_read_jedec(struct spi_device *spi, u32 *jedec);
 int spi_nor_get_info(struct gxspi_flash *flash, int what);
 int spi_nor_set_4byte(struct gxspi_flash *flash);
 int spi_nor_scan(struct gxspi_flash *flash);
+
+int spi_nor_erase_chip(struct spi_device *spi);
+void spi_nor_erase_sector(struct gxspi_flash *flash, u32 offset);
+int spi_nor_write(struct gxspi_flash *flash, u32 to, const u8 *buf, u32 len);
+int spi_nor_read_normal(struct gxspi_flash *flash, u32 from, u8 *buf, u32 len);
+int spi_nor_read_dual(struct gxspi_flash *flash, u32 from, u8 *buf, u32 len);
+int spi_nor_read(struct gxspi_flash *flash, u32 from, u8 *buf, u32 len);
+int spi_nor_erase(struct gxspi_flash *flash, u32 addr, u32 len);
+int spi_nor_get_protect_type(struct gxspi_flash *flash);
+int spi_nor_lock_status_set(struct gxspi_flash *flash);
+int spi_nor_lock_status_get(struct gxspi_flash *flash, int *status);
+void spi_nor_sector_range(struct gxspi_flash *flash, u32 addr, u32 len, u32 *start, u32 *end);
+
+void gxspi_flash_wait_ready(struct spi_device *spi);
+int gxspi_flash_calc_range(struct gxspi_flash *flash, u32 *len);
+int spi_nor_write_protect_lock(struct gxspi_flash *flash, u32 protect_len);
+int gxspi_flash_otp_erase(struct gxspi_flash *flash);
+int gxspi_flash_otp_write(struct gxspi_flash *flash, u32 offset, const u8 *buf, u32 len);
+int gxspi_flash_otp_get_region_num(struct gxspi_flash *flash, u32 *num);
+int gxspi_flash_otp_set_region(struct gxspi_flash *flash, u32 region);
+int gxspi_flash_otp_get_region(struct gxspi_flash *flash, u32 *region);
+int gxspi_flash_otp_lock(struct gxspi_flash *flash);
+int gxspi_flash_otp_read(struct gxspi_flash *flash, u32 offset, u8 *buf, u32 len);
+int gxspi_flash_otp_get_lock(struct gxspi_flash *flash, u8 *lock);
+int gxspi_flash_otp_get_size(struct gxspi_flash *flash, u32 *size);
+
+void spi_nor_protect_init(void);
+int spi_flash_probe(int bus_num, int cs, u32 max_hz, int mode);
+int spi_flash_read(u32 addr, u8 *buf, u32 len);
+int spi_flash_write(u32 addr, u8 *buf, u32 len);
+int spi_flash_erase_chip(void);
+int spi_flash_erase(u32 addr, u32 len);
+void spi_flash_wait_ready(void);
+char *spi_flash_get_name(void);
+int spi_flash_get_info(int what);
+int spi_flash_get_protect_type(void);
+int spi_flash_calc_range(u32 *len);
+int spi_flash_lock(u32 len);
+int spi_flash_unlock(void);
+int spi_flash_lock_status_set(void);
+int spi_flash_lock_status_get(int *status);
+void spi_flash_sector_range(u32 addr, u32 len, u32 *start, u32 *end);
+int spi_flash_otp_get_lock(u8 *lock);
+int spi_flash_otp_lock(void);
+int spi_flash_otp_read(u32 addr, u8 *buf, u32 len);
+int spi_flash_otp_write(u32 addr, const u8 *buf, u32 len);
+int spi_flash_otp_erase(void);
+int spi_flash_otp_get_region_num(u32 *num);
+int spi_flash_otp_set_region(u32 region);
+int spi_flash_otp_get_region(u32 *region);
+int spi_flash_otp_get_size(u32 *size);
 
 #endif
