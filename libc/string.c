@@ -611,3 +611,60 @@ char *trim(char *str)
 }
 
 
+
+extern int isupper(int ch);
+extern int tolower(int ch);
+
+unsigned char *hexstr_to_bin(const char *str, int *len)
+{
+	unsigned char *buf, *p;
+	unsigned char hi, lo;
+
+	if (str == NULL)
+		return NULL;
+
+	buf = malloc((unsigned int)strlen(str) / 2);
+	if (buf == NULL)
+		return NULL;
+
+	p = buf;
+	while ((hi = *str) != 0) {
+		str++;
+		if (hi == ':')
+			continue;
+		lo = *str;
+		if (lo == 0) {
+			free(buf);
+			return NULL;
+		}
+		if (isupper(hi))
+			hi = tolower(hi);
+		if (isupper(lo))
+			lo = tolower(lo);
+
+		if (hi >= '0' && hi <= '9')
+			hi -= '0';
+		else if (hi >= 'a' && hi <= 'f')
+			hi = hi - 'a' + 10;
+		else
+			goto err;
+
+		if (lo >= '0' && lo <= '9')
+			lo -= '0';
+		else if (lo >= 'a' && lo <= 'f')
+			lo = lo - 'a' + 10;
+		else
+			goto err;
+
+		str++;
+		*p++ = (hi << 4) | lo;
+	}
+
+	if (len)
+		*len = p - buf;
+	return buf;
+
+err:
+	free(buf);
+	return NULL;
+}
