@@ -317,7 +317,7 @@ void flash_download(const char **argv, char *buf, unsigned int len, int yaffs)
 
 static void flash_download_wholebin(char *buf)
 {
-	char *name;
+	char *name, *data;
 	char addr[12];
 	struct partition_table table;
 	int i;
@@ -342,12 +342,13 @@ static void flash_download_wholebin(char *buf)
 			printf("partition addr is not aligned. File: %s, Line: %d\n", __FILE__, 602);
 			return;
 		}
+		data = buf + start;
 		sprintf(addr, "0x%x", start);
 		strncpy(name, addr, 10);
 		if (table.tables[i].file_system_type == YAFFS2)
-			flash_download((const char **)&name, buf + start, size, 1);
+			flash_download((const char **)&name, data, size, 1);
 		else
-			flash_download((const char **)&name, buf + start, size, 0);
+			flash_download((const char **)&name, data, size, 0);
 	}
 }
 
