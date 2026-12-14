@@ -31,6 +31,8 @@
 #define JFFS2   3
 #define YAFFS2  4
 #define RAMFS   5
+#define SQUASHFS 6
+#define UBIFS   7
 #define HIDE    126
 #define MINIFS  127
 
@@ -80,41 +82,54 @@ struct partition_info {
 	char     name[FLASH_PARTITION_NAME_SIZE + 1];
 	uint32_t total_size;
 	uint32_t used_size;
+	uint32_t reserve_size;
 	uint32_t start_addr;
 	char     file_system_type;
-	char     mode;              // : 7
-	char     crc32_enable;      // : 1
-	char     id;                // : 7
-	char     write_protect;     // : 1
-	char     update_tags;       // : 2
+	char     mode;
+	char     id;
+	char     update_tags;
+	uint32_t main_size;
 	uint32_t crc_verify;
+	uint32_t reserved;
 	uint16_t version;
+	char     crc32_enable;
+	char     write_protect;
 	uint8_t  mtd_id;
 } __attribute__ ((packed));
 
+#define PARTITION_TABLE_MAX             (84)
+
 struct partition_table {
-	unsigned int magic;                                      // 0-3
-	unsigned char count;                                     // 4
-	struct partition_info tables[FLASH_PARTITION_NUM];       // 5-364
-
-
-	unsigned char write_protect;                             // 505
-	unsigned char crc32_enable;                              // 506
-	char version;                                            // 507
-	unsigned int crc_verify;                                 // 508-512
+	unsigned int magic;
+	unsigned char count;
+	struct partition_info tables[PARTITION_TABLE_MAX];
+	unsigned char write_protect;
+	unsigned char crc32_enable;
+	char version;
+	unsigned int crc_verify;
+	unsigned int table_version;
+	unsigned char reserved[8];
 } __attribute__ ((packed));
+
+struct partition_search {
+	uint32_t start;
+	uint32_t end;
+	uint32_t step;
+};
 
 #define K (1024)
 #define M (1024*1024)
 #define AUTO 0xEFFFFFFF
 
-int partition_init(void);
+int partition_init();
 struct partition_info *partition_get(const char* name);
-int  partition_check (struct partition_info *partition, void *buf, uint32_t size);// 1:ok, 0: error
 int  partition_read  (struct partition_info *partition, uint32_t offset, void *buf, uint32_t size);
 int  partition_write (struct partition_info *partition, uint32_t offset, void *buf, uint32_t size);
 int  partition_erase (struct partition_info *partition);
-int  partition_save  (void);
 void partition_printf(void);
+void partition_printf_all(void);
+int  partition_search_table(unsigned char *data, struct partition_table *tbl);
+void partition_printf_table(struct partition_table *tbl);
+int  partition_mtd_count(struct partition_table *tbl);
 
 #endif
