@@ -57,15 +57,13 @@ unsigned char *ether_buf_alloc(int len)
 
 void ether_buf_free(unsigned char *buf, int len)
 {
-	int idx;
 	unsigned int offset = buf - g_ether_buf;
+	int idx = offset / ETH_BUF_LEN;
 
 	if ((offset % ETH_BUF_LEN) != 0) {
 		DPRINTF("Try to free invalid ethernet buffer pointer %p\n", buf);
 		return;
 	}
-
-	idx = offset / ETH_BUF_LEN;
 
 	if (g_ether_bufstat[idx] == 0) {
 		DPRINTF("Try to free unallocated ethernet buffer index %d\n", idx);

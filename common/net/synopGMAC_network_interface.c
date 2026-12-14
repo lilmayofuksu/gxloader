@@ -164,6 +164,7 @@ s32 synopGMAC_setup_tx_desc_queue(synopGMACdevice * gmacdev, u32 no_of_desc, u32
 		TR("%02d %08x %08x %08x %08x %08x %08x %08x \n",gmacdev->TxDescCount, (u32)first_desc, first_desc->status, first_desc->length, first_desc->buffer1,first_desc->buffer2, first_desc->data1, first_desc->data2);
 		TR("Tx===================================================================Tx\n");
 	}
+	synopGMAC_cache_flush();
 
 	gmacdev->TxNext = 0;
 	gmacdev->TxBusy = 0;
@@ -260,6 +261,7 @@ s32 synopGMAC_setup_rx_desc_queue(synopGMACdevice * gmacdev, u32 no_of_desc, u32
 		TR("%02d  %08x %08x %08x %08x %08x %08x %08x \n",gmacdev->RxDescCount, (u32)first_desc, first_desc->status, first_desc->length, first_desc->buffer1,first_desc->buffer2, first_desc->data1, first_desc->data2);
 		TR("Rx===================================================================Rx\n");
 	}
+	synopGMAC_cache_flush();
 
 	gmacdev->RxNext = 0;
 	gmacdev->RxBusy = 0;
@@ -304,6 +306,7 @@ void synopGMAC_giveup_rx_desc_queue(synopGMACdevice * gmacdev, u32 desc_mode)
 	u32 data1;
 	u32 data2;
 
+	synopGMAC_cache_flush();
 	if(desc_mode == RINGMODE){
 		for(i =0; i < gmacdev -> RxDescCount; i++){
 			synopGMAC_get_desc_data(gmacdev->RxDesc + i, &status, &dma_addr1, &length1, &data1, &dma_addr2, &length2, &data2);
@@ -379,6 +382,7 @@ void synopGMAC_giveup_tx_desc_queue(synopGMACdevice * gmacdev, u32 desc_mode)
 	u32 data1;
 	u32 data2;
 
+	synopGMAC_cache_flush();
 	if(desc_mode == RINGMODE){
 		for(i =0; i < gmacdev -> TxDescCount; i++){
 			synopGMAC_get_desc_data(gmacdev->TxDesc + i,&status, &dma_addr1, &length1, &data1, &dma_addr2, &length2, &data2);
@@ -547,6 +551,7 @@ void synop_handle_received_data(struct net_device *netdev)
 				}
 				printk("gary\n");
 #endif
+				synopGMAC_cache_flush();
 				skb_put(skb);
 
 				skb->dev = netdev;
@@ -684,8 +689,12 @@ int synopGMAC_intr_handler(s32 intr_num, void * dev_id)//, struct pt_regs *regs)
 	if(intr_num == HANDLE_RX){
 		if(interrupt & synopGMACDmaRxNormal){
 			TR("%s:: Rx Normal \n", __FUNCTION__);
+			synopGMAC_disable_dma_rx(gmacdev);
+			synopGMAC_cache_flush();
 			synop_handle_received_data(netdev);
 			synopGMACWriteReg((u32 *)gmacdev->DmaBase, DmaStatus ,DmaIntRxCompleted);//added by fangjl 20111208
+			synopGMACWriteReg((u32 *)gmacdev->DmaBase, DmaStatus ,DmaIntRxStopped);
+			synopGMAC_enable_dma_rx(gmacdev);
 		}
 
 		if(interrupt & synopGMACDmaRxAbnormal){
@@ -963,6 +972,7 @@ s32 synopGMAC_linux_xmit_frames(struct sk_buff *skb, struct net_device *netdev, 
 
 	/*Now we have skb ready and OS invoked this function. Lets make our DMA know about this*/
 	dma_addr = dma_map_single(skb->data,skb->len,DMA_TO_DEVICE);
+	synopGMAC_cache_flush();
 #ifdef DEBUG
 	printk("%s: skb->len: %x\n", __FUNCTION__, skb->len);
 
