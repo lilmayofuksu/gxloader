@@ -68,6 +68,7 @@ COBJS-y += common/decompress/zlib_inflate/inffast.o common/decompress/zlib_infla
 
 COBJS-$(ENABLE_TEST) += test/gxloader_test.o
 COBJS-y += stubs_A1-partition.o
+COBJS-y += stubs_E-commands.o
 COBJS-y += partition_search.o
 
 COBJS-$(ENABLE_OTA) += ota/gxota.o \
@@ -108,6 +109,13 @@ endif
 
 COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/sflash.o   \
 	drivers/flash/spinor/sflash-gx.o
+COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/spi_nor.o
+COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/spi_nor_ops.o
+COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/gx_otp.o
+COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/spi_nor_ids.o
+COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/stubs_I1-spinor.o
+COBJS-$(ENABLE_SPIFLASH) += drivers/spi/spi_core.o
+COBJS-$(ENABLE_SPIFLASH) += drivers/spi/gx_spi.o
 
 COBJS-$(ENABLE_SPINAND) += drivers/flash/spinand/spinand_lld.o \
 	drivers/flash/spinand/spinand_mtd.o
@@ -705,3 +713,6 @@ endif
 $(COBJS-y) : include/config.h Makefile
 $(SOBJS-y) : include/config.h Makefile
 
+drivers/flash/spinor/spi_nor.o: CFLAGS := $(subst -fno-strict-aliasing,,$(subst -Os,-O2,$(CFLAGS)))
+drivers/flash/spinor/spi_nor_ops.o: CFLAGS := $(subst -fno-strict-aliasing,,$(subst -Os,-O2,$(CFLAGS)))
+drivers/flash/spinor/spi_nor_ids.o: CFLAGS := $(subst -fno-strict-aliasing,,$(subst -Os,-O2,$(CFLAGS)))
