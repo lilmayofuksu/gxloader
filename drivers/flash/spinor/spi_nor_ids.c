@@ -16,16 +16,18 @@ int spi_nor_read_sfdp(struct spi_device *spi, u32 addr, u8 *val)
 int get_flash_markid(struct spi_device *spi, u32 jedec_id, int markid)
 {
 	u8 val;
-	int blur = 0, mark;
+	int mark, blur;
 
 	switch (jedec_id) {
 	case 0xc22016:
 		spi_nor_read_sfdp(spi, 100, &val);
-		if (val == 0x9e)
+		if (val == 0x9e) {
 			mark = 2;
-		else if (val == 0xf6)
+			blur = 0;
+		} else if (val == 0xf6) {
 			mark = 1;
-		else {
+			blur = 0;
+		} else {
 			printf("[Warning]: unsupported flash type, blur matches to MX25L32");
 			blur = 1;
 			mark = 3;
@@ -33,25 +35,30 @@ int get_flash_markid(struct spi_device *spi, u32 jedec_id, int markid)
 		break;
 	case 0xc22017:
 		spi_nor_read_sfdp(spi, 50, &val);
-		if (val == 0x81)
+		if (val == 0x81) {
 			mark = 9;
-		else if (val == 0xf1) {
+			blur = 0;
+		} else if (val == 0xf1) {
 			spi_nor_read_sfdp(spi, 104, &val);
 			if (val == 0xfe) {
 				spi_nor_read_sfdp(spi, 0x1f2, &val);
-				if (val == 0x21)
+				if (val == 0x21) {
 					mark = 8;
-				else if (val == 0x24)
+					blur = 0;
+				} else if (val == 0x24) {
 					mark = 11;
-				else
+					blur = 0;
+				} else
 					mark = 0;
-			} else if (val == 0x85)
+			} else if (val == 0x85) {
 				mark = 11;
-			else
+				blur = 0;
+			} else
 				mark = 0;
-		} else if (val == 0)
+		} else if (val == 0) {
 			mark = 10;
-		else {
+			blur = 0;
+		} else {
 			printf("[Warning]: unsupported flash type, blur matches to MX25L64");
 			blur = 1;
 			mark = 12;
@@ -59,13 +66,16 @@ int get_flash_markid(struct spi_device *spi, u32 jedec_id, int markid)
 		break;
 	case 0xc84018:
 		spi_nor_read_sfdp(spi, 64, &val);
-		if (val == 0xfe)
+		if (val == 0xfe) {
 			mark = 4;
-		else if (val == 0xee)
+			blur = 0;
+		} else if (val == 0xee) {
 			mark = 6;
-		else if (val == 0xff)
+			blur = 0;
+		} else if (val == 0xff) {
 			mark = 5;
-		else {
+			blur = 0;
+		} else {
 			printf("[Warning]: unsupported flash type, blur matches to GD25Q128");
 			blur = 1;
 			mark = 7;
@@ -74,6 +84,7 @@ int get_flash_markid(struct spi_device *spi, u32 jedec_id, int markid)
 	default:
 		printf("get_flash_markid error, please check.\n");
 		mark = 0;
+		blur = 0;
 		break;
 	}
 
