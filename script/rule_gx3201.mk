@@ -104,6 +104,7 @@ endif
 
 COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/sflash.o   \
 	drivers/flash/spinor/sflash-gx.o
+COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/gxspi_flash.o
 
 COBJS-$(ENABLE_SPINAND) += drivers/flash/spinand/spinand_lld.o \
 	drivers/flash/spinand/spinand_mtd.o
@@ -159,6 +160,8 @@ COBJS-$(ENABLE_GXDOWNLOADER_BIN) += \
 	tools/gxdownloader/gxdownloader.o \
 	tools/gxdownloader/driver/gxdownloader_compress.o \
 	tools/gxdownloader/driver/gxdownloader_flash.o
+
+COBJS-$(ENABLE_SPIFLASH) += drivers/flash/spinor/stubs_I2-gxspi.o
 
 ifeq ($(ENABLE_MEMORY), y)
 EXTRA-OBJS += libc/language_c_libc_stdlib_rand.o

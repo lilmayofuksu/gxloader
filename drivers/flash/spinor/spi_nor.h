@@ -1,0 +1,161 @@
+#ifndef __SPI_NOR_H
+#define __SPI_NOR_H
+
+#include "stdio.h"
+#include "string.h"
+#include "types.h"
+#include <linux/list.h>
+
+struct spi_device;
+struct spi_message;
+
+struct spi_master {
+	int bus_num;
+	unsigned int num_chipselect;
+	int (*setup)(struct spi_device *spi);
+	int (*transfer)(struct spi_device *spi, struct spi_message *mesg);
+	void (*cleanup)(struct spi_device *spi);
+	void *regs;
+	void *priv;
+	struct list_head list;
+};
+
+struct spi_device {
+	struct spi_master *master;
+	u32 max_speed_hz;
+	u8 chip_select;
+	u8 bits_per_word;
+	u16 mode;
+	void *controller_data;
+	struct list_head list;
+};
+
+#define SPI_RX_DUAL	0x400
+
+struct spi_transfer {
+	const void *tx_buf;
+	void *rx_buf;
+	unsigned len;
+	unsigned cs_change:1;
+	unsigned tx_nbits:3;
+	unsigned rx_nbits:3;
+	u8 bits_per_word;
+	u16 delay_usecs;
+	u32 speed_hz;
+	void *priv;
+	struct list_head transfer_list;
+};
+
+#define SPI_NBITS_DUAL	2
+
+struct spi_message {
+	struct list_head transfers;
+	struct spi_device *spi;
+	unsigned is_dma_mapped:1;
+	void (*complete)(void *context);
+	void *context;
+	unsigned actual_length;
+	int status;
+	struct list_head queue;
+	void *state;
+};
+
+static inline __attribute__((always_inline)) void spi_message_init(struct spi_message *m)
+{
+	memset(m, 0, sizeof *m);
+	INIT_LIST_HEAD(&m->transfers);
+}
+
+static inline __attribute__((always_inline)) void spi_message_add_tail(struct spi_transfer *t, struct spi_message *m)
+{
+	list_add_tail(&t->transfer_list, &m->transfers);
+}
+
+static inline __attribute__((always_inline)) int spi_sync(struct spi_device *spi, struct spi_message *message)
+{
+	message->spi = spi;
+	return spi->master->transfer(spi, message);
+}
+
+static inline __attribute__((always_inline)) int spi_write(struct spi_device *spi, const void *buf, size_t len)
+{
+	struct spi_transfer t = {
+		.tx_buf = buf,
+		.len    = len,
+	};
+	struct spi_message m;
+
+	spi_message_init(&m);
+	spi_message_add_tail(&t, &m);
+	return spi_sync(spi, &m);
+}
+
+int spi_write_then_read(struct spi_device *spi, const u8 *txbuf, unsigned n_tx,
+			u8 *rxbuf, unsigned n_rx);
+
+static inline __attribute__((always_inline)) int write_enable(struct spi_device *spi)
+{
+	u8 code = 0x06;
+
+	return spi_write(spi, &code, 1);
+}
+
+struct gxspi_protect_range {
+	u8 sr1_val;
+	u8 sr1_mask;
+	u8 sr2_val;
+	u8 sr2_mask;
+	u32 addr;
+	u32 len;
+};
+
+struct gxspi_protect_table {
+	struct gxspi_protect_range *range;
+	int count;
+};
+
+struct gxspi_otp_info {
+	u32 start;
+	u32 region_size;
+	u32 total_size;
+	u32 region_num;
+	u32 flags;
+};
+
+#define SPI_NOR_DUAL_READ	0x20
+
+struct gxspi_flash_info {
+	char *name;
+	u32 jedec_id;
+	u32 size;
+	u32 flags;
+	int (*match)(struct spi_device *spi, u32 jedec_id, int markid);
+	int markid;
+	struct gxspi_protect_table *protect;
+	struct gxspi_otp_info *otp;
+};
+
+struct gxspi_flash {
+	u8 addr_width;
+	int protect;
+	int match;
+	u32 size;
+	struct gxspi_flash_info *info;
+	struct spi_device *spi;
+	u8 command[8];
+};
+
+u8 spi_nor_read_sr(struct spi_device *spi);
+void spi_nor_wait_till_ready(struct spi_device *spi);
+int spi_nor_read_fr(struct spi_device *spi, u8 *val);
+u8 spi_nor_read_sr2(struct spi_device *spi);
+u8 spi_nor_read_cr(struct spi_device *spi);
+void spi_nor_addr2cmd(struct gxspi_flash *flash, u32 addr, u8 *cmd);
+int spi_nor_write_fr(struct spi_device *spi, u8 val);
+int spi_nor_write_sr(struct spi_device *spi, u8 *buf, int len, int reg);
+int spi_nor_read_jedec(struct spi_device *spi, u32 *jedec);
+int spi_nor_get_info(struct gxspi_flash *flash, int what);
+int spi_nor_set_4byte(struct gxspi_flash *flash);
+int spi_nor_scan(struct gxspi_flash *flash);
+
+#endif
