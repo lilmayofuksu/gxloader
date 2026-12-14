@@ -108,7 +108,7 @@ void gpio_init(void)
 	else
 		sram->valid = 1;
 
-	for (i = 0, src = g_gpio_table, sram_entry = sram->entry; i < entry_num; i++, src++, sram_entry++) {
+	for (i = 0, src = g_gpio_table, sram_entry = (struct gpio_entry_bootloader *)(sram + 1); i < entry_num; i++, src++, sram_entry++) {
 		memcpy(sram_entry, src, sizeof(struct gpio_entry_bootloader));
 
 		if (!g_gpio_table[i].config_valid)
