@@ -184,7 +184,8 @@ int spi_nor_write_protect_lock(struct gxspi_flash *flash, u32 protect_len)
 				return -1;
 			}
 		}
-		sr[0] = (spi_nor_read_sr(spi) & ~m1) | v1;
+		sr[0] = spi_nor_read_sr(spi);
+		sr[0] = (sr[0] & ~m1) | v1;
 		spi_nor_write_sr(spi, sr, 1, 1);
 		spi_nor_wait_till_ready(spi);
 		if (jedec == 0x1c6017 || jedec == 0x1c6018 || jedec == 0x1c7016 || jedec == 0x1c7017
