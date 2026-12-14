@@ -65,8 +65,9 @@ static void uart_raw_putc(int ch, int port)
 void uart_init(int baudrate, int port)
 {
 	unsigned int base = uart_get_port(port)->base;
+	int clkdiv = uart_getclkdiv(baudrate);
 
-	__raw_writel(uart_getclkdiv(baudrate), base + UART_SCIBR);
+	__raw_writel(clkdiv, base + UART_SCIBR);
 	__raw_writel(0x600, base + UART_SCICR);
 }
 

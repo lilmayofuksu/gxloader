@@ -88,7 +88,7 @@ int loader_init(void)
 	return ret;
 }
 
-int gx_gpio_getinfo(unsigned int vir, int *phy, unsigned int *base, int *offs)
+int gx_gpio_getinfo(unsigned int vir, unsigned int *phy, unsigned int *base, int *offs)
 {
 	struct gpio_entry *e;
 
@@ -117,13 +117,16 @@ int gx_gpio_getinfo(unsigned int vir, int *phy, unsigned int *base, int *offs)
 
 int gx_gpio_setlevel(unsigned int vir, unsigned int level)
 {
-	int phy = 0, offs = 0;
+	unsigned int phy = 0;
+	int offs = 0;
 	unsigned int base;
+	int ret;
 
 	if (level > 1)
 		return -1;
-	if (gx_gpio_getinfo(vir, &phy, &base, &offs) < 0)
-		return -1;
+	ret = gx_gpio_getinfo(vir, &phy, &base, &offs);
+	if (ret < 0)
+		return ret;
 
 	gpio_info->entry[vir].level = level;
 	if (level) {
@@ -136,7 +139,8 @@ int gx_gpio_setlevel(unsigned int vir, unsigned int level)
 
 int gx_gpio_init(void)
 {
-	int i, delay;
+	int i;
+	unsigned int j;
 	struct gpio_sram_table *sram = (struct gpio_sram_table *)GPIO_SRAM_TABLE;
 	struct gpio_entry_bootloader *s;
 
@@ -163,9 +167,9 @@ int gx_gpio_init(void)
 	}
 
 	if (sram->magic == GPIO_SRAM_MAGIC && sram->valid && sram->entry_num != GPIO_MAX) {
-		for (i = 0; i < sram->entry_num; i++) {
-			s = &sram->entry[i];
-			if (s->phy_gpio >= 96 || s->vir_gpio == GPIO_MAX)
+		s = sram->entry;
+		for (j = 0; j < sram->entry_num; j++, s++) {
+			if (s->phy_gpio > 95 || s->vir_gpio == GPIO_MAX)
 				goto fail;
 			gpio_info->entry[s->vir_gpio].valid = s->config_valid;
 			gpio_info->entry[s->vir_gpio].vir = s->vir_gpio;
@@ -178,7 +182,7 @@ int gx_gpio_init(void)
 			gpio_info->entry[i].valid = 0;
 	}
 
-	for (delay = GPIO_MAX; delay > 0; delay--);
+	for (i = GPIO_MAX; i > 0; i--);
 
 	return 0;
 
