@@ -218,18 +218,18 @@ int gxflash_otp_erase(void)
 		return -1;
 }
 
-int gxflash_otp_read(unsigned int addr, unsigned char *data, unsigned int len)
-{
-	if (flash_ops->otp_read != NULL)
-		return flash_ops->otp_read(addr, data, len);
-	else
-		return -1;
-}
-
 int gxflash_otp_write(unsigned int addr, unsigned char *data, unsigned int len)
 {
 	if (flash_ops->otp_write != NULL)
 		return flash_ops->otp_write(addr, data, len);
+	else
+		return -1;
+}
+
+int gxflash_otp_read(unsigned int addr, unsigned char *data, unsigned int len)
+{
+	if (flash_ops->otp_read != NULL)
+		return flash_ops->otp_read(addr, data, len);
 	else
 		return -1;
 }
