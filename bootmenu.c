@@ -42,16 +42,18 @@ extern int print_partition_extended(block_dev_desc_t *dev_desc, int ext_part_sec
 extern int fat_size(const char *filename, unsigned int *size);
 extern void print_part_dos(block_dev_desc_t *dev_desc);
 
-#define FLASH_UNLOCK_FAILED(line) (gxflash_write_protect_unlock() != 0 ? \
-	(printf("unlock error in file: %s func: %s line: %d\n", __FILE__, __func__, line), 1) : 0)
-
+#define FLASH_UNLOCK_OR_RETURN(line) \
+	if (gxflash_write_protect_unlock() != 0) { \
+		printf("unlock error in file: %s func: %s line: %d\n", __FILE__, __func__, line); \
+		return; \
+	}
 #ifdef CONFIG_ENABLE_FULLFUNCTION
 static const char *flashw_msg = "Specify address and data to be written\n";
 #endif
 
 static unsigned int swap32(unsigned int x)
 {
-	return (x >> 24) | (x << 24) | ((x & 0xff00) << 8) | ((x & 0xff0000) >> 8);
+	return (x << 24) | (x >> 24) | ((x & 0xff00) << 8) | ((x & 0xff0000) >> 8);
 }
 
 static unsigned int checksum(unsigned int sum, const unsigned char *buf, int len)
@@ -243,8 +245,7 @@ void command_partition_erase(int argc, const char **argv)
 		struct partition_info *p;
 		p = partition_get(argv[2]);
 		if (p) {
-			if (FLASH_UNLOCK_FAILED(249))
-				return;
+			FLASH_UNLOCK_OR_RETURN(249)
 			partition_erase(p);
 		}
 	}
@@ -278,8 +279,7 @@ void flash_download(const char **argv, char *buf, unsigned int len, int yaffs)
 {
 	struct partition_info *p = partition_get(argv[0]);
 
-	if (FLASH_UNLOCK_FAILED(503))
-		return;
+	FLASH_UNLOCK_OR_RETURN(503)
 
 	if (p != NULL) {
 		if (len > p->main_size)
@@ -337,18 +337,19 @@ static void flash_download_wholebin(char *buf)
 	partition_printf_table(&table);
 
 	for (i = 0; i < table.count; i++) {
-		struct partition_info *p = &table.tables[i];
+		unsigned int start = table.tables[i].start_addr;
+		unsigned int size = table.tables[i].total_size;
 
-		if (p->start_addr & 0x1ffff) {
+		if (start & 0x1ffff) {
 			printf("partition addr is not aligned. File: %s, Line: %d\n", __FILE__, 602);
 			return;
 		}
-		sprintf(addr, "0x%x", p->start_addr);
+		sprintf(addr, "0x%x", start);
 		strncpy(name, addr, 10);
-		if (p->file_system_type == YAFFS2)
-			flash_download((const char **)&name, buf + p->start_addr, p->total_size, 1);
+		if (table.tables[i].file_system_type == YAFFS2)
+			flash_download((const char **)&name, buf + start, size, 1);
 		else
-			flash_download((const char **)&name, buf + p->start_addr, p->total_size, 0);
+			flash_download((const char **)&name, buf + start, size, 0);
 	}
 }
 
@@ -408,8 +409,9 @@ static void serial_send(const char *buf, int len)
 	uart_putc('~', 0);
 
 	crc = swap32(crc);
-	for (p = (unsigned char *)&crc; p != (unsigned char *)&crc + 4; p++)
-		uart_putc(*p, 0);
+	p = (unsigned char *)&crc;
+	for (i = 0; i < 4; i++)
+		uart_putc(p[i], 0);
 
 	uart_putc('~', 0);
 	uart_putc('f', 0);
@@ -420,7 +422,7 @@ static void serial_send(const char *buf, int len)
 
 static int serial_recv(char *buf, int len)
 {
-	unsigned int crc, rcv;
+	unsigned int crc, rcv, val;
 	unsigned char *p;
 	int i;
 
@@ -441,12 +443,13 @@ static int serial_recv(char *buf, int len)
 	uart_putc('c', 0);
 	uart_putc('~', 0);
 
-	for (p = (unsigned char *)&rcv; p != (unsigned char *)&rcv + 4; p++)
-		*p = uart_getc(0);
+	p = (unsigned char *)&rcv;
+	for (i = 0; i < 4; i++)
+		p[i] = uart_getc(0);
 
-	rcv = swap32(rcv);
-	if (rcv != crc) {
-		printf("err: calc crc(0x%08x) != rcv crc(0x%08x)\n", crc, rcv);
+	val = swap32(rcv);
+	if (val != crc) {
+		printf("err: calc crc(0x%08x) != rcv crc(0x%08x)\n", crc, val);
 		return -1;
 	}
 
@@ -1213,7 +1216,7 @@ void command_flash(int argc, const char **argv)
 		gxflash_write_protect_lock(addr);
 	}
 	else if (strcmp(argv[1], "unlock") == 0) {
-		FLASH_UNLOCK_FAILED(1304);
+		FLASH_UNLOCK_OR_RETURN(1304)
 	}
 	else if (strcmp(argv[1], "badinfo") == 0) {
 		gxflash_badinfo();
@@ -1270,8 +1273,7 @@ void flash_writeb(int argc, const char **argv)
 
 	gxflash_readdata(addr, &indata, 1);
 	printf("%08x : %02x => ", addr, indata);
-	if (FLASH_UNLOCK_FAILED(1364))
-		return;
+	FLASH_UNLOCK_OR_RETURN(1364)
 	gxflash_pageprogram(addr, &data, 1);
 	gxflash_readdata(addr, &indata, 1);
 	printf("%02x\n", indata);
@@ -1309,8 +1311,7 @@ void flash_write(int argc, const char **argv)
 	len = atoi(argv[4]);
 
 	printf("Writing... ");
-	if (FLASH_UNLOCK_FAILED(1405))
-		return;
+	FLASH_UNLOCK_OR_RETURN(1405)
 	gxflash_pageprogram(to, (unsigned char *)from, len);
 	printf("done\n");
 }
@@ -1319,8 +1320,7 @@ SUBCOMMAND(flash, eraseall, flash_eraseall, " -- erases all serial flash memory"
 void flash_eraseall(int argc, const char **argv)
 {
 	printf("Erasing... ");
-	if (FLASH_UNLOCK_FAILED(1417))
-		return;
+	FLASH_UNLOCK_OR_RETURN(1417)
 	gxflash_chiperase();
 	printf("done\n");
 }
@@ -1339,35 +1339,32 @@ void flash_erase(int argc, const char **argv)
 
 	if (argc == 3) {
 		p = partition_get(argv[2]);
-		if (p == NULL) {
+		if (p != NULL) {
+			printf("Erase partition '%s' ...\n", argv[2]);
+			FLASH_UNLOCK_OR_RETURN(1439)
+			partition_erase(p);
+		} else
 			printf("Error partition name.\n");
-			return;
-		}
-		printf("Erase partition '%s' ...\n", argv[2]);
-		if (FLASH_UNLOCK_FAILED(1439))
-			return;
-		partition_erase(p);
 		return;
 	}
 
-	if (strcmp(argv[2], "nospread") == 0) {
-		if (argc < 5) {
+	if (strcmp(argv[2], "nospread") != 0) {
+		addr = atoi(argv[2]);
+		len = atoi(argv[3]);
+		nospread = 0;
+	} else {
+		if (argc <= 4) {
 			printf("parameters not enough.\n");
 			return;
 		}
 		addr = atoi(argv[3]);
 		len = atoi(argv[4]);
 		nospread = 1;
-	} else {
-		addr = atoi(argv[2]);
-		len = atoi(argv[3]);
-		nospread = 0;
 	}
 
 	gxflash_calcblockrange(addr, len, &start, &end);
 	printf("Erasing...\n");
-	if (FLASH_UNLOCK_FAILED(1465))
-		return;
+	FLASH_UNLOCK_OR_RETURN(1465)
 	if (nospread)
 		gxflash_eraseblock(addr, len);
 	else
