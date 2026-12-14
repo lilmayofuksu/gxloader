@@ -1438,6 +1438,66 @@ static int phy_Configure (uint16_t baseAddr, uint16_t pClk, uint8_t cRes, uint8_
     return TRUE;
 }
 
+/* AVI InfoFrame register offsets (relative to FC_BASE_ADDR), Synopsys dw-hdmi layout */
+#define FC_AVICONF3  0x17
+#define FC_GCP       0x18
+#define FC_AVICONF0  0x19
+#define FC_AVICONF1  0x1A
+#define FC_AVICONF2  0x1B
+#define FC_AVIVID    0x1C
+#define FC_AVIETB0   0x1D
+#define FC_AVIETB1   0x1E
+#define FC_AVISBB0   0x1F
+#define FC_AVISBB1   0x20
+#define FC_AVIELB0   0x21
+#define FC_AVIELB1   0x22
+#define FC_AVISRB0   0x23
+#define FC_AVISRB1   0x24
+
+/* Program the AVI InfoFrame so HDMI-mode data islands are well-formed.
+ * Without this, flipping FC_INVIDCONF bit3 to HDMI makes the Frame Composer
+ * auto-transmit an AVI InfoFrame built from unconfigured registers, so the
+ * sink keeps re-syncing (flashes). Values are for CEA VIC 16 (1920x1080p60),
+ * RGB output, 16:9 (DesignWare byte layout, per Linux hdmi_config_AVI). The FC
+ * builds the packet + checksum in hardware and sends it every frame; the
+ * control-period/preamble durations are already set by video_FrameComposer. */
+static void fc_config_avi_1080p60(uint16_t baseAddr)
+{
+    uint16_t fc = baseAddr + FC_BASE_ADDR;
+    access_CoreWriteByte(0x40, fc + FC_AVICONF0); /* active-format present; RGB; scan/bar = none */
+    access_CoreWriteByte(0x28, fc + FC_AVICONF1); /* colorimetry none; picture aspect 16:9; active aspect 8 */
+    access_CoreWriteByte(0x00, fc + FC_AVICONF2); /* no ext-colorimetry / quant-range / IT-content */
+    access_CoreWriteByte(0x10, fc + FC_AVIVID);   /* VIC = 16 */
+    access_CoreWriteByte(0x00, fc + FC_AVICONF3); /* no YCC-quant / content-type */
+    access_CoreWriteByte(0x00, fc + FC_AVIETB0);  /* bars (AVI bytes 6-13) = 0 */
+    access_CoreWriteByte(0x00, fc + FC_AVIETB1);
+    access_CoreWriteByte(0x00, fc + FC_AVISBB0);
+    access_CoreWriteByte(0x00, fc + FC_AVISBB1);
+    access_CoreWriteByte(0x00, fc + FC_AVIELB0);
+    access_CoreWriteByte(0x00, fc + FC_AVIELB1);
+    access_CoreWriteByte(0x00, fc + FC_AVISRB0);
+    access_CoreWriteByte(0x00, fc + FC_AVISRB1);
+    access_CoreWriteByte(0x00, fc + FC_GCP);      /* general control packet: clear AVMUTE */
+}
+
+/* dw-hdmi "clear overflow" quirk: the Frame Composer arithmetic unit can miss
+ * an FC register write while busy processing the previous one, leaving the FC
+ * (mode bit + AVI InfoFrame) in an inconsistent state so HDMI-mode data islands
+ * are malformed and the sink flashes. Work around it exactly as Linux dw-hdmi:
+ * issue a TMDS software reset, then re-write FC_INVIDCONF a few times to force
+ * the FC to latch the configuration. Harmless in DVI mode. */
+#define MC_SWRSTZ  0x02
+static void fc_flush_overflow(uint16_t baseAddr)
+{
+    uint8_t val;
+    int i;
+    /* 0x02 = TMDS SW reset request (active low: clear the bit to request) */
+    access_CoreWriteByte((uint8_t) ~0x02, baseAddr + MC_BASE_ADDR + MC_SWRSTZ);
+    val = access_CoreReadByte(baseAddr + FC_BASE_ADDR + FC_INVIDCONF);
+    for (i = 0; i < 4; i++)
+        access_CoreWriteByte(val, baseAddr + FC_BASE_ADDR + FC_INVIDCONF);
+}
+
 static int dw_api_Configure(uint16_t cn_hdmi_base_addr, struct gx6605s_hdmi_params * video, uint8_t phy_model)
 {
     int audioOn = 0;
@@ -1456,6 +1516,11 @@ static int dw_api_Configure(uint16_t cn_hdmi_base_addr, struct gx6605s_hdmi_para
     {
             return FALSE;
     }
+    /* HDMI mode: program a valid AVI InfoFrame before the PHY streams so the
+       data islands the FC sends during blanking are well-formed. */
+    if (videoParams_GetHdmi(video))
+        fc_config_avi_1080p60(api_mBaseAddress);
+
     if (phy_Configure(api_mBaseAddress, videoParams_GetPixelClock(video),
                 videoParams_GetColorResolution(video),
                 videoParams_GetPixelRepetitionFactor(video), phy_model) != TRUE)
@@ -1467,7 +1532,11 @@ static int dw_api_Configure(uint16_t cn_hdmi_base_addr, struct gx6605s_hdmi_para
     {
             return FALSE;
     }
-    /* send AVMUTE CLEAR (optional) */
+    /* Flush the Frame Composer config (HDMI mode only) so it can't drop a
+       register write. Skipped in DVI to keep the proven-good path untouched. */
+    if (videoParams_GetHdmi(video))
+        fc_flush_overflow(api_mBaseAddress);
+
     return TRUE;
 }
 
@@ -1482,9 +1551,11 @@ int dw_hdmi_configure(struct gx6605s_hdmi_params *video, uint16_t ceacode)
 
     dtd_Fill(&tmp_dtd, ceacode);
     videoParams_SetDtd(video, &tmp_dtd);
-    /* DVI mode (no data islands): matches Redline's loader, which locks the
-     * sink rock-solid. HDMI mode (TRUE) sends AVI/audio data islands during
-     * blanking and makes this sink flash (FC_INVIDCONF bit3). */
+    /* DVI mode: the known-good, rock-solid output on this chip. HDMI mode
+     * (TRUE) flashes on this sink even with a valid AVI InfoFrame + the FC
+     * clear-overflow flush, so enabling it needs the chip-exact eCos sequence
+     * (gx3211_hdmi_open) first. The AVI + flush code is kept ready behind the
+     * videoParams_GetHdmi() checks for that follow-up. */
     videoParams_SetHdmi(video, FALSE);
     videoParams_SetColorResolution(video, 8);
 
