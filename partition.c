@@ -395,7 +395,8 @@ static int flash_partition_init(struct partition_search *search)
 	table_search_end = MIN(flash_size, table_search_end);
 
 	do {
-		FLASH_LSEEK(fd, offset, SEEK_SET);
+		if (FLASH_LSEEK(fd, offset, SEEK_SET) < 0)
+			break;
 		FLASH_READ(fd, buf, 4);
 
 		magic = char2int(buf);
