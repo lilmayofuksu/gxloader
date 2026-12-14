@@ -44,6 +44,9 @@ extern struct kernel_loader jffs2_load;
 extern struct kernel_loader romfs_load;
 #endif
 
-int loader_file(struct part_info *part, const char *filename);
+int loader_file(struct part_info *part, const char *filename, unsigned int offset);
+int loader_buffer(struct part_info *part, const char *filename, unsigned char *buf, unsigned int offset);
+void set_image_buf(unsigned char *buf);
+unsigned char *get_image_buf(void);
 
 #endif /* _LOAD_KERNEL_H_ */

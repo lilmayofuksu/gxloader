@@ -414,38 +414,90 @@ void run_kernel(u32 addr)
 
 #endif
 
+#define KERNEL_MAX_SIZE		0x3f60000
+
 int doboot_kernel(struct partition_info *partition)
 {
 	const char *kernel_names[] = {
+		"ecos.bin.lzma",
 		"ecos.bin.gz",
 		"vmlinux",
-		"ota.bin.gz",
 		NULL,
 	};
-	unsigned long loadaddr_kernel = LOAD_KERNEL_ADDR;
 
 	if (partition != NULL) {
 		struct part_info part;
-		int id = 0;
+		unsigned char *buf;
+		unsigned int size;
+		int id = 0, ret;
 
 		part.partition = partition;
-		part.dest = loadaddr_kernel;
+		part.dest = LOAD_KERNEL_ADDR;
+		partition->main_size = partition->total_size - partition->reserve_size;
+		if (partition->main_size > KERNEL_MAX_SIZE) {
+			printf("error:partiton_size(0x%x) > max kernel dramsize(0x%x).\n", partition->main_size, KERNEL_MAX_SIZE);
+			return -1;
+		}
 
 		/* clears decompress section, if not, will fail for GX3200 boot */
-		memset((int *)loadaddr_kernel, 0, partition->total_size * 3);
+		memset((void *)LOAD_KERNEL_ADDR, 0, 0xc00000);
 
+		size = part.partition->main_size;
+		if (get_image_buf() == NULL) {
+			buf = page_malloc(size);
+			if (buf == NULL) {
+				printf("page malloc kernel_image_buf failed : %s %s %d\n", __FILE__, __func__, 979);
+				return -1;
+			}
+			partition_read(part.partition, 0, buf, size);
+			set_image_buf(buf);
+		}
+
+		strcmp(partition->name, "OTA");
 		while (kernel_names[id]) {
-			if (loader_file(&part, kernel_names[id]) == 0) {
-				rtc_printf();
+			if (get_image_buf())
+				ret = loader_buffer(&part, kernel_names[id], get_image_buf(), 0);
+			else
+				ret = loader_file(&part, kernel_names[id], 0);
+			if (ret == 0) {
 				run_kernel(part.dest);
 				return 0;
 			}
 			id++;
 		}
+
+		printf("not find image/fs, read partition directly.\n");
+		if (get_image_buf()) {
+			memcpy((void *)part.dest, get_image_buf(), part.partition->main_size);
+			run_kernel(part.dest);
+			return 0;
+		}
+		partition_read(part.partition, 0, (void *)part.dest, part.partition->main_size);
+		run_kernel(part.dest);
+		return 0;
 	}
 	printf("No found kernel partition!!!\n");
 
 	return -1;
+}
+
+void doboot(int argc, const char **argv)
+{
+	const char *name = "KERNEL";
+	struct partition_info *partition;
+
+	if (argc > 1) {
+		if (strncasecmp(argv[1], "OTA", 7) == 0)
+			printf("warning: entry ota failed, entry kernel!\n");
+		else
+			name = argv[1];
+	}
+
+	partition = partition_get(name);
+	if (partition == NULL)
+		printf("error: no partition found\n");
+	else
+		doboot_kernel(partition);
 }
 
 #ifdef CONFIG_ENABLE_LOGO
@@ -466,7 +518,7 @@ void gx_show_logo(void)
 		if((logo_max_size < part.partition->total_size) && (strcmp(logo_partition_name, PARTITION_LOGO) == 0))
 			printf("warning:logo_max_size(0x%x) < partition->total_size(0x%x).\n", logo_max_size, part.partition->total_size);
 		part.dest = (u32)page_malloc(logo_max_size);
-		loader_file(&part, logo_file_name);
+		loader_file(&part, logo_file_name, 0);
 		platform_show_logo((u8*)part.dest, logo_max_size, g_cvbs_mode, g_ypbpr_hdmi_mode);
 		page_free((u8*)part.dest);
 	}
