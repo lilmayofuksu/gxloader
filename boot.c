@@ -429,7 +429,8 @@ int doboot_kernel(struct partition_info *partition)
 		struct part_info part;
 		unsigned char *buf;
 		unsigned int size;
-		int id = 0, ret;
+		const char **p;
+		int ret;
 
 		part.partition = partition;
 		part.dest = LOAD_KERNEL_ADDR;
@@ -454,16 +455,16 @@ int doboot_kernel(struct partition_info *partition)
 		}
 
 		strcmp(partition->name, "OTA");
-		while (kernel_names[id]) {
+		for (p = kernel_names; *p; p++) {
+			const char *name = *p;
 			if (get_image_buf())
-				ret = loader_buffer(&part, kernel_names[id], get_image_buf(), 0);
+				ret = loader_buffer(&part, name, get_image_buf(), 0);
 			else
-				ret = loader_file(&part, kernel_names[id], 0);
+				ret = loader_file(&part, name, 0);
 			if (ret == 0) {
 				run_kernel(part.dest);
 				return 0;
 			}
-			id++;
 		}
 
 		printf("not find image/fs, read partition directly.\n");
