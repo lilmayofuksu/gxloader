@@ -2,11 +2,12 @@
 
 extern int gx_reg_read(unsigned int addr, unsigned int mask);
 extern void gx_reg_write(unsigned int addr, unsigned int val, unsigned int mask);
+extern void gx_timer_delay_us(unsigned int us);
 
 int gx_otp_read(unsigned int addr, int len, unsigned char *buf)
 {
 	int i;
-	unsigned int a, base, off, mm;
+	unsigned int a, base, off;
 
 	gx_reg_write(0xa0f80004, gx_reg_read(0xa0f80004, 0xffff) | 0x1, 0xffff);
 	while (!(gx_reg_read(0xa0f80008, 0xffff) & (1 << 10)))
@@ -14,7 +15,6 @@ int gx_otp_read(unsigned int addr, int len, unsigned char *buf)
 
 	for (i = 0; i < len; i++, buf++) {
 		a = (addr + i) & 0x7ff;
-		mm = 1;
 		if (a >= 0x148 && a <= 0x14f) {
 			base = 0xa030a560;
 			off = 0x148;
@@ -25,23 +25,22 @@ int gx_otp_read(unsigned int addr, int len, unsigned char *buf)
 			base = 0xa030a574;
 			off = 0;
 		} else {
-			mm = 0;
+			goto hw;
 		}
-		if (mm) {
-			a -= off;
-			*buf = *(unsigned int *)(base + (a & ~3)) >> ((a & 3) * 8);
-		} else {
-			a <<= 3;
-			while (gx_reg_read(0xa0f80008, 0xffff) & (1 << 8))
-				;
-			gx_reg_write(0xa0f80000, a | (1 << 14), 0xffff);
-			udelay(64);
-			gx_reg_write(0xa0f80000, gx_reg_read(0xa0f80000, 0xffff) & ~(1 << 14), 0xffff);
-			while (!(gx_reg_read(0xa0f80008, 0xffff) & (1 << 9)))
-				;
-			*buf = gx_reg_read(0xa0f80008, 0xffff);
-			gx_reg_write(0xa0f80000, 0, 0xffff);
-		}
+		a -= off;
+		*buf = *(unsigned int *)(base + (a & ~3)) >> ((a & 3) * 8);
+		continue;
+hw:
+		a <<= 3;
+		while (gx_reg_read(0xa0f80008, 0xffff) & (1 << 8))
+			;
+		gx_reg_write(0xa0f80000, a | (1 << 14), 0xffff);
+		gx_timer_delay_us(64);
+		gx_reg_write(0xa0f80000, gx_reg_read(0xa0f80000, 0xffff) & ~(1 << 14), 0xffff);
+		while (!(gx_reg_read(0xa0f80008, 0xffff) & (1 << 9)))
+			;
+		*buf = gx_reg_read(0xa0f80008, 0xffff);
+		gx_reg_write(0xa0f80000, 0, 0xffff);
 	}
 
 	gx_reg_write(0xa0f80000, 0, 0xffff);
@@ -72,9 +71,9 @@ int gx_otp_write(unsigned int addr, int len, unsigned char *buf)
 		while (gx_reg_read(0xa0f80008, 0xffff) & (1 << 8))
 			;
 		gx_reg_write(0xa0f80000, v | (1 << 15), 0xffff);
-		udelay(64);
+		gx_timer_delay_us(64);
 		gx_reg_write(0xa0f80000, v, 0xffff);
-		udelay(64);
+		gx_timer_delay_us(64);
 	}
 
 	v = *(volatile unsigned int *)0xa030a13c;
