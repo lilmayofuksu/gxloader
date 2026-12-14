@@ -177,8 +177,9 @@ int spi_nor_read(struct gxspi_flash *flash, u32 from, u8 *buf, u32 len)
 			buf += l;
 			len -= l;
 		}
-		if (!len)
-			return ret;
+		if (len)
+			return spi_nor_read_normal(flash, from, buf, len);
+		return ret;
 	}
 
 	return spi_nor_read_normal(flash, from, buf, len);
@@ -224,14 +225,14 @@ int spi_nor_lock_status_set(struct gxspi_flash *flash)
 {
 	struct spi_device *spi = flash->spi;
 	u32 id = flash->info->jedec_id;
-	u8 sr2;
+	u8 sr[2];
 
 	spi_nor_wait_till_ready(spi);
 
 	switch (id >> 16) {
 	case 0xef:
-		sr2 = spi_nor_read_sr2(spi) | 0x01;
-		spi_nor_write_sr(spi, &sr2, 1, 2);
+		sr[1] = spi_nor_read_sr2(spi) | 0x01;
+		spi_nor_write_sr(spi, &sr[1], 1, 2);
 		return 0;
 	default:
 		printf("sflash lock status switch default, please check.\n");
