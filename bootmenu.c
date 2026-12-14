@@ -19,38 +19,124 @@
 #include "usb.h"
 
 extern int network_up(int force);
+extern void wdt_reboot(int ms);
+extern unsigned long long gx_timer_get_us(void);
+extern unsigned int gx_timer_get_ms(void);
+extern void gx_timer_delay_us(unsigned int us);
+extern void gx_timer_init(void);
+extern int gxflash_get_info(int type);
+extern void gxflash_eraseblock(unsigned int addr, unsigned int len);
+extern int gxflash_otp_lock(void);
+extern int gxflash_otp_status(unsigned char *status);
+extern int gxflash_otp_erase(void);
+extern int gxflash_otp_write(unsigned int addr, unsigned char *buf, unsigned int len);
+extern int gxflash_otp_read(unsigned int addr, unsigned char *buf, unsigned int len);
+extern int gxflash_otp_get_region(int *region);
+extern int gxflash_otp_set_region(int region);
+extern int gx_otp_read(unsigned int addr, unsigned int len, unsigned char *buf);
+extern int gx_otp_write(unsigned int addr, unsigned int len, unsigned char *buf);
+extern unsigned char *hexstr_to_bin(const char *str, int *len);
+extern unsigned long long simple_strtoull(const char *cp, char **endp, unsigned int base);
+extern void boot_kernel(int argc, const char **argv);
+extern int print_partition_extended(block_dev_desc_t *dev_desc, int ext_part_sector, int relative);
+extern int fat_size(const char *filename, unsigned int *size);
+extern void print_part_dos(block_dev_desc_t *dev_desc);
 
 #define FLASH_UNLOCK_FAILED(line) (gxflash_write_protect_unlock() != 0 ? \
 	(printf("unlock error in file: %s func: %s line: %d\n", __FILE__, __func__, line), 1) : 0)
 
 #ifdef CONFIG_ENABLE_FULLFUNCTION
-extern char show_prompt;
 static const char *flashw_msg = "Specify address and data to be written\n";
+#endif
+
+static unsigned int swap32(unsigned int x)
+{
+	return (x >> 24) | (x << 24) | ((x & 0xff00) << 8) | ((x & 0xff0000) >> 8);
+}
+
+static unsigned int checksum(unsigned int sum, const unsigned char *buf, int len)
+{
+	unsigned char key[4] = {0x12, 0x34, 0x56, 0x78};
+	int i;
+
+	for (i = 0; i < len; i++)
+		sum += key[i % 4] ^ buf[i];
+
+	return sum;
+}
+
+COMMAND(cmdline, command_cmdline, "<operate> -- operate 'show' to show cmdline.");
+void command_cmdline(int argc, const char **argv)
+{
+	if (strcmp(argv[1], "show") == 0)
+		printf("cmdline:%s\n", CONFIG_CMDLINE_VALUE);
+	else
+		printf("ex. type 'cmdline show' to show cmdline.\n");
+}
+
+COMMAND(time, command_time, "<get_us | get_ms > <delay ms> -- get system run time or test delay func");
+void command_time(int argc, const char **argv)
+{
+	unsigned int ms, start, end;
+
+	if (argc < 2 || (strcmp(argv[1], "delay") == 0 && argc == 2)) {
+		printf("error: less argument\n");
+		return;
+	}
+
+	ms = atoi(argv[2]);
+	gx_timer_init();
+	if (strcmp(argv[1], "delay") == 0) {
+		start = gx_timer_get_ms();
+		gx_timer_delay_us(ms * 1000);
+		end = gx_timer_get_ms();
+		printf("start delay time : %d ms\n", start);
+		printf("end delay time : %d ms\n", end);
+	} else if (strcmp(argv[1], "get_us") == 0)
+		printf("system run time : %d us\n", (unsigned int)gx_timer_get_us());
+	else if (strcmp(argv[1], "get_ms") == 0)
+		printf("system run time : %d ms\n", gx_timer_get_ms());
+	else
+		printf("error: time command error parameters. please type \"time help\"\n");
+}
+
+#ifdef CONFIG_ENABLE_RTC
+COMMAND(rtctime, command_rtctime, "<read> -- read rtc time");
+void command_rtctime(int argc, const char **argv)
+{
+	RtcDateTime_t t;
+
+	if (strcmp(argv[1], "read") == 0) {
+		rtc_time_read(&t);
+		printf("Year : %d\n", bcd_to_decimal(t.TmYear));
+		printf("Month : %d\n", bcd_to_decimal(t.TmMonth));
+		printf("Day : %d\n", bcd_to_decimal(t.TmDay));
+		printf("Week : %d\n", bcd_to_decimal(t.TmWeek));
+		printf("Hour : %d\n", bcd_to_decimal(t.TmHour));
+		printf("Min : %d\n", bcd_to_decimal(t.TmMin));
+		printf("Sec : %d\n", bcd_to_decimal(t.TmSec));
+		printf("Ms : %d\n", bcd_to_decimal(t.TmMs));
+		printf("Us : %d\n", bcd_to_decimal(t.TmUs));
+	} else
+		printf("rtctime command error parameters. please type \"rtctime help\"\n");
+}
 #endif
 
 COMMAND(boot, command_boot, "<partition name | flash address> -- boots kernel");
 void command_boot(int argc, const char **argv)
 {
-	int ret = -1;
-	const char *partition_name = PARTITION_KERNEL;
-	struct partition_info *partition;
+	boot_kernel(argc, argv);
+}
 
-	if (argc > 1)
-		partition_name = argv[1];
-	partition = partition_get(partition_name);
-	if (partition == NULL)
-		printf("error: no partition %s\n", partition_name);
-	else
-		doboot_kernel(partition);
-
-	if (ret != 0)
-	{
-		printf("Unknown boot method: %s.\n", argv[1]);
-#ifdef CONFIG_ENABLE_OTA
-		printf("will enter ota to update\n");
-		gxota_entry();
-#endif
-	}
+COMMAND(reboot, command_reboot, "[time]  -- reboot after time,time unit is ms and default is 10ms");
+void command_reboot(int argc, const char **argv)
+{
+	if (argc > 2)
+		printf("too many parameters, please read help.\n");
+	else if (argc == 1)
+		wdt_reboot(10);
+	else if (argc == 2)
+		wdt_reboot(atoi(argv[1]));
 }
 
 #ifdef CONFIG_ENABLE_NET
@@ -134,7 +220,7 @@ void command_config(int argc, const char **argv)
 
 		if (baudrate) {
 			s_baudrate = baudrate;
-			uart_init_port(baudrate);
+			uart_init_port(baudrate, 0);
 		}
 	} else
 		printf("Unknown configuration\n");
@@ -157,43 +243,14 @@ void command_partition_erase(int argc, const char **argv)
 		struct partition_info *p;
 		p = partition_get(argv[2]);
 		if (p) {
+			if (FLASH_UNLOCK_FAILED(249))
+				return;
 			partition_erase(p);
-			//partition_save();
 		}
 	}
 }
 
-static void flash_download(const char **argv, const char *buf, unsigned int len)
-{
-	struct partition_info *p = partition_get(argv[0]);
-	gxflash_write_protect_unlock();
-	if (p != NULL) {
-		if (len > p->total_size)
-			printf("out the partition size.\n");
-		else {
-			printf("Erase partition '%s' ...\n", argv[0]);
-			partition_erase(p);
-			printf("Write to partition '%s' ...\n", argv[0]);
-			partition_write(p, 0, (unsigned char *)buf, len);
-		}
-	}
-	else if (argv[0][0] >= '0' && argv[0][0] <= '9') {
-		int flash_addr = atoi(argv[0]);
-		int flash_len = (len + 0x10000 - 1) / 0x10000 * 0x10000;
-		if((flash_addr + len) > gxflash_getsize()){
-			printf("error:flash_addr + download_size > flash_size, please confirm this error.\n");
-			return;
-		}
-		printf("Erase flash address: 0x%x, len: %d\n", flash_addr, flash_len);
-		gxflash_erasedata(flash_addr, flash_len);
-		printf("Write to flash address: 0x%x, len: %d\n", flash_addr, flash_len);
-		gxflash_pageprogram(flash_addr, (uint8_t*)buf, len);
-	}
-	else
-		printf("Error flash address or partition name.\n");
-}
-
-static void flash_dump(const char **argv, const char *buf, unsigned int len)
+void flash_dump(const char **argv, char *buf, unsigned int len)
 {
 	struct partition_info *p = partition_get(argv[0]);
 	if (p != NULL) {
@@ -201,12 +258,12 @@ static void flash_dump(const char **argv, const char *buf, unsigned int len)
 			printf("out the partition size.\n");
 		else {
 			printf("Write from partition '%s' ...\n", argv[0]);
-			partition_read(p, 0, (unsigned char *)buf, len);
+			partition_read(p, 0, buf, len);
 		}
 	}
 	else if (argv[0][0] >= '0' && argv[0][0] <= '9') {
 		int flash_addr = atoi(argv[0]);
-		if((flash_addr + len) > gxflash_getsize()){
+		if ((flash_addr + len) > gxflash_get_info(3)) {
 			printf("error:flash_addr + download_size > flash_size, please confirm this error.\n");
 			return;
 		}
@@ -217,112 +274,483 @@ static void flash_dump(const char **argv, const char *buf, unsigned int len)
 		printf("Error flash address or partition name.\n");
 }
 
-/******************************************** Serialdown Command ********************************************/
-COMMAND(serialdown, command_serialdown, "<partition name|flash addr> <download size> -- download according seial. \
-if you use boot tool, boot command: serialdown <partition name|flash addr> <file name>");
-void command_serialdown(int argc, const char **argv)
+void flash_download(const char **argv, char *buf, unsigned int len, int yaffs)
 {
-	//boot command: serialdown <flash addr> <file name> [file offset] [file len]
-	unsigned int len, i;
-	char *buf, *tmp;
-	
-	if(argc < 3){
-		printf("arg not enough, please read help.\n");
+	struct partition_info *p = partition_get(argv[0]);
+
+	if (FLASH_UNLOCK_FAILED(503))
 		return;
+
+	if (p != NULL) {
+		if (len > p->main_size)
+			printf("out the partition size.\n");
+		else {
+			printf("Erase partition '%s' ...\n", argv[0]);
+			partition_erase(p);
+			printf("Write to partition '%s' ...\n", argv[0]);
+			if (yaffs == 1)
+				gxflash_pageprogram_yaffs2(p->start_addr, (uint8_t*)buf, len);
+			else
+				partition_write(p, 0, buf, len);
+		}
 	}
-	len 		= atoi(argv[2]);
-
-	buf = malloc(len);
-
-	// send "~sta~"
-	uart_putc('~');
-	uart_putc('s');
-	uart_putc('t');
-	uart_putc('a');
-	uart_putc('~');
-
-	// rev data
-	for(i = 0, tmp = buf; i < len; i++)
-		*tmp++ = uart_getc();
-
-	// send "~fin~"
-	uart_putc('~');
-	uart_putc('f');
-	uart_putc('i');
-	uart_putc('n');
-	uart_putc('~');
-
-	flash_download(&argv[1], buf, len);
-
-	free(buf);
+	else if (argv[0][0] >= '0' && argv[0][0] <= '9') {
+		int flash_addr = atoi(argv[0]);
+		if ((flash_addr + len) > gxflash_get_info(3)) {
+			printf("error:flash_addr + download_size > flash_size, please confirm this error.\n");
+			return;
+		}
+		if (yaffs == 1) {
+			unsigned int erase_len = len / 0x840 * 0x800;
+			printf("Erase flash address: 0x%x, len: %d\n", flash_addr, erase_len);
+			gxflash_erasedata(flash_addr, erase_len);
+			printf("Write to flash address: 0x%x, yaffs len: %d\n", flash_addr, len);
+			gxflash_pageprogram_yaffs2(flash_addr, (uint8_t*)buf, len);
+		} else {
+			printf("Erase flash address: 0x%x, len: %d\n", flash_addr, len);
+			gxflash_erasedata(flash_addr, len);
+			printf("Write to flash address: 0x%x, len: %d\n", flash_addr, len);
+			gxflash_pageprogram(flash_addr, (uint8_t*)buf, len);
+		}
+	}
+	else
+		printf("Error flash address or partition name.\n");
 }
-COMMAND(serialdump, command_serialdump, "<partition name|flash addr> <dump size> -- download according seial. \
-if you use boot tool, boot command: serialdump <partition name|flash addr> <length> <file name>");
-void command_serialdump(int argc, const char **argv)
+
+static void flash_download_wholebin(char *buf)
 {
-	//boot command: serialdown <flash addr> <file name> [file offset] [file len]
-	unsigned int len, i;
-	char *buf, *tmp;
-	
-	if(argc < 3){
-		printf("arg not enough, please read help.\n");
+	char *name;
+	char addr[12];
+	struct partition_table table;
+	int i;
+
+	name = malloc(10);
+	if (name == NULL) {
+		printf("file: %s, line:%d, malloc error!\n", __FILE__, 587);
 		return;
 	}
-	len 		= atoi(argv[2]);
 
-	buf = malloc(len);
-	flash_dump(&argv[1], buf, len);
+	if (partition_search_table((unsigned char *)buf, &table) != 0) {
+		printf("Search partition table fail!\n");
+		return;
+	}
+	partition_printf_table(&table);
 
-	// send "~sta~"
-	uart_putc('~');
-	uart_putc('s');
-	uart_putc('t');
-	uart_putc('a');
-	uart_putc('~');
+	for (i = 0; i < table.count; i++) {
+		struct partition_info *p = &table.tables[i];
 
-	// rev data
-	for(i = 0, tmp = buf; i < len; i++)
-		uart_putc(*tmp++);
-
-	// send "~fin~"
-	uart_putc('~');
-	uart_putc('f');
-	uart_putc('i');
-	uart_putc('n');
-	uart_putc('~');
-
-	free(buf);
+		if (p->start_addr & 0x1ffff) {
+			printf("partition addr is not aligned. File: %s, Line: %d\n", __FILE__, 602);
+			return;
+		}
+		sprintf(addr, "0x%x", p->start_addr);
+		strncpy(name, addr, 10);
+		if (p->file_system_type == YAFFS2)
+			flash_download((const char **)&name, buf + p->start_addr, p->total_size, 1);
+		else
+			flash_download((const char **)&name, buf + p->start_addr, p->total_size, 0);
+	}
 }
 
 /******************************************** gdbdown Command ********************************************/
-COMMAND(gdbdown, command_gdbdown, "<partition name|flash addr> <download size> [memory addr] -- download according jtag.");
+COMMAND(gdbdown, command_gdbdown, "<partition name|flash addr> <download size> [wholebin] [memory addr] -- download according jtag.");
 void command_gdbdown(int argc, const char **argv)
 {
 	unsigned int len;
 	char *buf;
-	
+	int wholebin;
+
 	if(argc < 3){
 		printf("arg not enough, please read help.\n");
 		return;
 	}
-	
-	if(argc == 4)
-		buf = (char*)atoi(argv[3]);
+
+	wholebin = strcmp(argv[3], "wholebin") == 0;
+	if (argc == 4 && !wholebin)
+		buf = (char *)atoi(argv[3]);
+	else if (argc == 5)
+		buf = (char *)atoi(argv[4]);
 	else
 		buf = (char *)DRAMBASE;
 
 	len = atoi(argv[2]);
 
-	flash_download(&argv[1], buf, len);
+	if (wholebin == 1 && flash_get_type() != 0)
+		flash_download_wholebin(buf);
+	else
+		flash_download(&argv[1], buf, len, 0);
 
 	free(buf);
 }
 
+/******************************************** Serial Command ********************************************/
+static void serial_send(const char *buf, int len)
+{
+	unsigned int crc;
+	unsigned char *p;
+	int i;
+
+	uart_putc('~', 0);
+	uart_putc('s', 0);
+	uart_putc('t', 0);
+	uart_putc('a', 0);
+	uart_putc('~', 0);
+
+	for (i = 0; i < len; i++)
+		uart_putc(buf[i], 0);
+
+	crc = checksum(0, (const unsigned char *)buf, len);
+
+	uart_putc('~', 0);
+	uart_putc('c', 0);
+	uart_putc('r', 0);
+	uart_putc('c', 0);
+	uart_putc('~', 0);
+
+	crc = swap32(crc);
+	for (p = (unsigned char *)&crc; p != (unsigned char *)&crc + 4; p++)
+		uart_putc(*p, 0);
+
+	uart_putc('~', 0);
+	uart_putc('f', 0);
+	uart_putc('i', 0);
+	uart_putc('n', 0);
+	uart_putc('~', 0);
+}
+
+static int serial_recv(char *buf, int len)
+{
+	unsigned int crc, rcv;
+	unsigned char *p;
+	int i;
+
+	uart_putc('~', 0);
+	uart_putc('s', 0);
+	uart_putc('t', 0);
+	uart_putc('a', 0);
+	uart_putc('~', 0);
+
+	for (i = 0; i < len; i++)
+		buf[i] = uart_getc(0);
+
+	crc = checksum(0, (const unsigned char *)buf, len);
+
+	uart_putc('~', 0);
+	uart_putc('c', 0);
+	uart_putc('r', 0);
+	uart_putc('c', 0);
+	uart_putc('~', 0);
+
+	for (p = (unsigned char *)&rcv; p != (unsigned char *)&rcv + 4; p++)
+		*p = uart_getc(0);
+
+	rcv = swap32(rcv);
+	if (rcv != crc) {
+		printf("err: calc crc(0x%08x) != rcv crc(0x%08x)\n", crc, rcv);
+		return -1;
+	}
+
+	uart_putc('~', 0);
+	uart_putc('f', 0);
+	uart_putc('i', 0);
+	uart_putc('n', 0);
+	uart_putc('~', 0);
+
+	return 0;
+}
+
+COMMAND(serialdump, command_serialdump, "<partition name|flash addr> <dump size> -- download according serial. \
+if you use boot tool, boot command: serialdump <partition name|flash addr> <length> <file name>");
+void command_serialdump(int argc, const char **argv)
+{
+	unsigned int len;
+	char *buf;
+
+	if(argc < 3){
+		printf("arg not enough, please read help.\n");
+		return;
+	}
+	len = atoi(argv[2]);
+
+	buf = malloc(len);
+	flash_dump(&argv[1], buf, len);
+	serial_send(buf, len);
+	free(buf);
+}
+
+COMMAND(serialdown, command_serialdown, "<partition name|flash addr> <download size> [yaffs|wholebin]-- download according serial. \
+if you use boot tool, boot command: serialdown <partition name|flash addr> <file name>");
+void command_serialdown(int argc, const char **argv)
+{
+	unsigned int len;
+	char *buf;
+
+	if(argc < 3){
+		printf("arg not enough, please read help.\n");
+		return;
+	}
+	len = atoi(argv[2]);
+
+	buf = malloc(len);
+	if (serial_recv(buf, len) != 0)
+		return;
+
+	if (strcmp(argv[3], "wholebin") == 0 && flash_get_type() != 0)
+		flash_download_wholebin(buf);
+	else if (strcmp(argv[3], "yaffs") == 0 || strcmp(argv[3], "yaffs2") == 0)
+		flash_download(&argv[1], buf, len, 1);
+	else
+		flash_download(&argv[1], buf, len, 0);
+
+	free(buf);
+}
+
+/******************************************** OTP Command ********************************************/
+COMMAND(sflash_otp, command_sflash_otp, "<lock|status|erase|setregion num|getregion> -- get the lock status or region or erase the sflash otp");
+void command_sflash_otp(int argc, const char **argv)
+{
+	const char *cmd;
+	unsigned char status;
+	int region;
+
+	if (argc < 2) {
+		printf("arg not enough, please read help.\n");
+		return;
+	}
+
+	cmd = argv[1];
+	if (strcmp("lock", cmd) == 0)
+		gxflash_otp_lock();
+	else if (strcmp("status", cmd) == 0) {
+		gxflash_otp_status(&status);
+		printf("otp status:%d\n", status);
+	} else if (strcmp("erase", cmd) == 0)
+		gxflash_otp_erase();
+	else if (strcmp("getregion", cmd) == 0) {
+		gxflash_otp_get_region(&region);
+		printf("otp region:%d\n", region);
+	} else if (strcmp("setregion", cmd) == 0) {
+		if (gxflash_otp_set_region(atoi(argv[2])) == 0)
+			printf("otp region change => [%d] success\n", atoi(argv[2]));
+		else
+			printf("otp region change fail\n");
+	} else
+		printf("arg error, please read help.\n");
+}
+
+SUBCOMMAND(sflash_otp, write, command_sflash_otp_write, "<otp address> <file name> -- use boot tool write sflash otp", 0);
+void command_sflash_otp_write(int argc, const char **argv)
+{
+	unsigned int addr, len;
+	char *buf;
+
+	if (argc < 4) {
+		printf("arg not enough, please read help.\n");
+		return;
+	}
+
+	addr = atoi(argv[2]);
+	len = atoi(argv[3]);
+	buf = malloc(len);
+	if (serial_recv(buf, len) == 0) {
+		gxflash_otp_write(addr, (unsigned char *)buf, len);
+		free(buf);
+	}
+}
+
+SUBCOMMAND(sflash_otp, read, command_sflash_otp_read, "<otp address> <len> <file name>-- read data from sflash otp", 0);
+void command_sflash_otp_read(int argc, const char **argv)
+{
+	unsigned int addr, len;
+	char *buf;
+
+	if (argc < 4) {
+		printf("arg not enough, please read help.\n");
+		return;
+	}
+
+	addr = atoi(argv[2]);
+	len = atoi(argv[3]);
+	buf = malloc(len);
+	if (buf == NULL)
+		return;
+	if (gxflash_otp_read(addr, (unsigned char *)buf, len) < 0)
+		return;
+	serial_send(buf, len);
+	free(buf);
+}
+
+SUBCOMMAND(gx_otp, write, command_gx_otp_write, "<gx otp address> <file name> --use boot tool write gx otp", 0);
+void command_gx_otp_write(int argc, const char **argv)
+{
+	unsigned int addr, len;
+	char *buf;
+
+	if (argc < 4) {
+		printf("arg not enough, please read help.\n");
+		return;
+	}
+
+	addr = atoi(argv[2]);
+	len = atoi(argv[3]);
+	buf = malloc(len);
+	if (serial_recv(buf, len) == 0) {
+		gx_otp_write(addr, len, (unsigned char *)buf);
+		free(buf);
+	}
+}
+
+SUBCOMMAND(gx_otp, twrite, command_gx_otp_twrite, "<gx otp address> <hex digits string> --use boot tool write gx otp", 0);
+void command_gx_otp_twrite(int argc, const char **argv)
+{
+	unsigned int addr, crc, rcv_crc;
+	unsigned char *data;
+	char *str;
+	int odd, len;
+
+	if (argc < 4) {
+		printf("arg not enough, please read help.\n");
+		return;
+	}
+
+	len = strlen(argv[3]);
+	odd = len & 1;
+	if (odd) {
+		str = malloc(len + 1);
+		*str++ = '0';
+	} else
+		str = malloc(len);
+	strcpy(str, argv[3]);
+	if (odd)
+		str--;
+
+	addr = atoi(argv[2]);
+	data = hexstr_to_bin(str, &len);
+	if (data == NULL) {
+		printf("bad hex digits string, please read help.\n");
+		return;
+	}
+
+	if (argc == 5) {
+		rcv_crc = simple_strtoull(argv[4], NULL, 16);
+		crc = checksum(atoi(argv[2]), (const unsigned char *)argv[3], strlen(argv[3]));
+		if (crc != rcv_crc) {
+			printf("calc string crc(0x%08x) != rcv crc(0x%08x)\n", crc, rcv_crc);
+			return;
+		}
+		printf("check \"%s %s\" crc(0x%x) ok\n", argv[2], argv[3], crc);
+	}
+
+	gx_otp_write(addr, len, data);
+	free(data);
+	free(str);
+	printf("write gx otp finish!\n");
+}
+
+SUBCOMMAND(gx_otp, read, command_gx_otp_read, "<gx otp address> <length> <file name> --read gx otp", 0);
+void command_gx_otp_read(int argc, const char **argv)
+{
+	unsigned int addr, len;
+	char *buf;
+
+	if (argc < 4) {
+		printf("arg not enough, please read help.\n");
+		return;
+	}
+
+	addr = atoi(argv[2]);
+	len = atoi(argv[3]);
+	buf = malloc(len);
+	gx_otp_read(addr, len, (unsigned char *)buf);
+	serial_send(buf, len);
+	free(buf);
+}
+
+SUBCOMMAND(gx_otp, tread, command_gx_otp_tread, "<gx otp address> <length> --read gx otp", 0);
+void command_gx_otp_tread(int argc, const char **argv)
+{
+	unsigned int addr, crc;
+	unsigned char *buf;
+	int i, len;
+
+	if (argc < 4) {
+		printf("arg not enough, please read help.\n");
+		return;
+	}
+
+	addr = atoi(argv[2]);
+	len = atoi(argv[3]);
+	buf = malloc(len);
+	gx_otp_read(addr, len, buf);
+	crc = checksum(addr, buf, len);
+	printf("read gx otp data: ");
+	for (i = 0; i < len; i++)
+		printf("0x%02x ", buf[i]);
+	printf("0x%x\n", crc);
+	free(buf);
+}
+
 #ifdef CONFIG_ENABLE_NET
+static unsigned int net_dtb_len;
+static char *net_dtb_buf;
+
+COMMAND(netdump, command_netdump, "<partition name|flash addr> <server ipaddr> <file name> <dump size> -- dump according net. ");
+void command_netdump(int argc, const char **argv)
+{
+	in_addr_t ipaddr;
+	unsigned int len;
+	char *buf;
+
+	if (argc < 5) {
+		printf("error: parameters not enough(%d).\n", argc);
+		return;
+	}
+
+	if (network_up(0) != 0)
+		;
+	else if (argv[1] == NULL)
+		printf("Specify Partition name\n");
+	else if (argv[2] == NULL)
+		printf("Specify IP address\n");
+	else if (argv[3] == NULL)
+		printf("Specify filename to dump in\n");
+	else if (argv[4] == NULL)
+		printf("Specify length\n");
+	else if (parse_ipaddr((char *)argv[2], &ipaddr) != 0 || !ipv4_ipaddr_valid(ipaddr))
+		printf("Invalid IP address\n");
+	else {
+		len = atoi(argv[4]);
+		buf = malloc(len);
+		if (buf == NULL) {
+			printf("error: malloc failed.\n");
+			return;
+		}
+		flash_dump(&argv[1], buf, len);
+
+		while (icmp_ping(ipaddr, 1) <= 0) {
+			printf("ping failed, please check the network hardware connection");
+			printf(" and restart the board to try again.\n");
+			net_dev_down();
+			net_dev_up();
+		}
+
+		if (ipv4_tftp(ipaddr, g_bootconfig.tftp_port, (char *)argv[3], (unsigned int)buf, &len) == 0)
+			printf("tftp finished %s. Partition: %s,length: %d\n", argv[3], argv[1], len);
+
+		if (buf != (char *)DRAMBASE)
+			free(buf);
+	}
+}
+
 SUBCOMMAND(partition, download, command_partition_download, \
-		"<partition name|flash addr> <server ipaddr> <filename> -- download image and write to partition", 0);
+		"<partition name|flash addr> <server ipaddr> <filename> <file size> <yaffs|null> -- download image and write to partition", 0);
 void command_partition_download(int argc, const char **argv)
 {
+	in_addr_t ipaddr;
+	unsigned int len, size;
+	char *buf, *tmp;
+	int ret;
+
 	if (network_up(0) != 0)
 		;
 	else if (argv[2] == NULL)
@@ -331,29 +759,57 @@ void command_partition_download(int argc, const char **argv)
 		printf("Specify IP address\n");
 	else if (argv[4] == NULL)
 		printf("Specify filename to download\n");
+	else if ((ret = parse_ipaddr((char *)argv[3], &ipaddr)) != 0 || !ipv4_ipaddr_valid(ipaddr))
+		printf("Invalid IP address\n");
 	else {
-		in_addr_t ipaddr;
-
-		if (parse_ipaddr((char *)argv[3], &ipaddr) != 0 || !ipv4_ipaddr_valid(ipaddr))
-			printf("Invalid IP address\n");
-		else {
-			unsigned int addr = DRAMBASE;
-			unsigned int len;
-
-			while(1){
-				if(icmp_ping(ipaddr, 1) > 0)
-					break;
-				printf("ping failed, please check the network hardware connection");
-				printf(" and restart the board to try again.\n");
-				net_dev_down();
-				net_dev_up();
-			}
-
-			if ((ipv4_tftp(ipaddr, g_bootconfig.tftp_port, (char *)argv[4], addr, &len)) == 0) {
-				printf("tftp finished %s. address: 0x%x,len: %d\n", argv[4], addr, len);
-				flash_download(&argv[2], (char *)addr, len);
+		len = 0;
+		if (argv[5] == NULL) {
+			size = 0x3F60000;
+			buf = (char *)DRAMBASE;
+		} else {
+			size = atoi(argv[5]);
+			buf = malloc(size);
+			if (buf == NULL) {
+				printf("%s:%d malloc failed, malloc size=0x%x\n", __func__, 737, atoi(argv[5]));
+				return;
 			}
 		}
+
+		while (icmp_ping(ipaddr, 1) <= 0) {
+			printf("ping failed, please check the network hardware connection");
+			printf(" and restart the board to try again.\n");
+			net_dev_down();
+			net_dev_up();
+		}
+
+		if (ipv4_tftp(ipaddr, g_bootconfig.tftp_port, (char *)argv[4], (unsigned int)buf, &len) == 0) {
+			if (strcmp(argv[6], "dtb") == 0) {
+				net_dtb_buf = malloc(len);
+				net_dtb_len = len;
+				memcpy(net_dtb_buf, buf, len);
+				return;
+			}
+			printf("tftp finished %s. address: 0x%x,transfer_len: %d\n", argv[4], buf, len);
+			if (strcmp(argv[6], "yaffs") == 0 || strcmp(argv[6], "yaffs2") == 0)
+				flash_download(&argv[2], buf, len, 1);
+			else if (net_dtb_len != 0 && strcmp(argv[6], "kernel") == 0) {
+				tmp = malloc(net_dtb_len + len);
+				memcpy(tmp, net_dtb_buf, net_dtb_len);
+				memcpy(tmp + net_dtb_len, buf, len);
+				flash_download(&argv[2], tmp, net_dtb_len + len, 0);
+				if (tmp)
+					free(tmp);
+				if (net_dtb_buf)
+					free(net_dtb_buf);
+			} else
+				flash_download(&argv[2], buf, len, 0);
+		}
+
+		if (size < len)
+			printf("warning: (malloc file len = %d) < (tftp transfer size = %d)\n", size, len);
+
+		if (buf != (char *)DRAMBASE)
+			free(buf);
 	}
 }
 #endif
@@ -788,7 +1244,7 @@ gxflash_out:
 	;
 }
 
-SUBCOMMAND(flash, switch, flash_switch_cmd, "<type> : type 0:spinor 1:spinand 2:normal nand", 0);
+SUBCOMMAND(flash, switch, flash_switch_cmd, "<type> : type 0:spinor 1:spinand 2:normal nand 3:extend spinor", 0);
 void flash_switch_cmd(int argc, const char **argv)
 {
 	if(argc == 3)
@@ -862,56 +1318,61 @@ void flash_write(int argc, const char **argv)
 SUBCOMMAND(flash, eraseall, flash_eraseall, " -- erases all serial flash memory", 0);
 void flash_eraseall(int argc, const char **argv)
 {
-	char str[128];
-
-	if (show_prompt == '1') {
-		printf("This will erase entire serial flash. Are you sure? (y/N) ?");
-		gets(str, sizeof str, 0);
-		if (str[0] == 'Y' || str[0] == 'y')
-		{
-			printf("Erasing... ");
-			gxflash_chiperase();
-			printf("done\n");
-		}
-	}
-	else {
-		printf("Erasing... ");
-		gxflash_chiperase();
-		printf("done\n");
-	}
+	printf("Erasing... ");
+	if (FLASH_UNLOCK_FAILED(1417))
+		return;
+	gxflash_chiperase();
+	printf("done\n");
 }
 
-SUBCOMMAND(flash, erase, flash_erase, "<addr> <length> -- erases one or more sectors of serial flash memory", 0);
+SUBCOMMAND(flash, erase, flash_erase, "<partition name> |[nospread] <addr> <length> -- erases one or more sectors of serial flash memory", 0);
 void flash_erase(int argc, const char **argv)
 {
-	char str[128];
-	unsigned int addr, start, end, len = 1;
+	unsigned int addr, len, start, end;
+	struct partition_info *p;
+	int nospread;
 
-	if (argv[2] == NULL) {
-		printf("Specify address and length to erase\n");
+	if (argc < 3) {
+		printf("Specify partition or address and length to erase\n");
 		return;
 	}
 
-	addr = atoi(argv[2]);
-	if (argc > 3)
+	if (argc == 3) {
+		p = partition_get(argv[2]);
+		if (p == NULL) {
+			printf("Error partition name.\n");
+			return;
+		}
+		printf("Erase partition '%s' ...\n", argv[2]);
+		if (FLASH_UNLOCK_FAILED(1439))
+			return;
+		partition_erase(p);
+		return;
+	}
+
+	if (strcmp(argv[2], "nospread") == 0) {
+		if (argc < 5) {
+			printf("parameters not enough.\n");
+			return;
+		}
+		addr = atoi(argv[3]);
+		len = atoi(argv[4]);
+		nospread = 1;
+	} else {
+		addr = atoi(argv[2]);
 		len = atoi(argv[3]);
+		nospread = 0;
+	}
 
 	gxflash_calcblockrange(addr, len, &start, &end);
-
-	if (show_prompt == '1') {
-		printf("This will erase 0x%08x - 0x%08x. Are you sure? (y/N) ", start, end);
-		gets(str, sizeof str, 0);
-		if (str[0] == 'Y' || str[0] == 'y') {
-			printf("Erasing... ");
-			gxflash_erasedata(addr, len);
-			printf("done\n");
-		}
-	}
-	else {
-		printf("Erasing... ");
+	printf("Erasing...\n");
+	if (FLASH_UNLOCK_FAILED(1465))
+		return;
+	if (nospread)
+		gxflash_eraseblock(addr, len);
+	else
 		gxflash_erasedata(addr, len);
-		printf("done\n");
-	}
+	printf("done\n");
 }
 #endif
 
@@ -1107,13 +1568,16 @@ void net_tftp(int argc, const char **argv)
 
 #ifdef CONFIG_ENABLE_USB
 extern int au_usb_stor_curr_dev;
-int usb_cmd_init(void)
-{
-	block_dev_desc_t *stor_dev;
-	int res = 0;
+static unsigned int usb_dtb_len;
+static char *usb_dtb_buf;
+static block_dev_desc_t *stor_dev;
 
-	if(au_usb_stor_curr_dev == -1){
-		/* start USB */
+static int usb_cmd_init(const char *filename, unsigned int *size)
+{
+	unsigned int fsize = 0;
+	int parts, i;
+
+	if (au_usb_stor_curr_dev == -1) {
 		if (usb_stop() < 0) {
 			printf("usb_stop failed\n");
 			return -1;
@@ -1122,71 +1586,140 @@ int usb_cmd_init(void)
 			printf("usb_init failed\n");
 			return -1;
 		}
-		/*
-		 * check whether a storage device is attached (assume that it's
-		 * a USB memory stick, since nothing else should be attached).
-		 */
 		au_usb_stor_curr_dev = usb_stor_scan(0);
 		if (au_usb_stor_curr_dev == -1) {
 			printf("No device found. Not initialized?\n");
-			res = -1;
-			goto xit;
+			return -1;
 		}
-		/* check whether it has a partition table */
 		stor_dev = usb_stor_get_dev(0);
 		if (stor_dev == NULL) {
 			printf("uknown device type\n");
-			res = -1;
-			goto xit;
+			return -1;
 		}
+		parts = print_partition_extended(stor_dev, 0, 0);
+		printf("Find  %d parts\n", parts);
+		print_part_dos(stor_dev);
+	} else
+		parts = 0;
 
-		if (fat_register_device(stor_dev, 1) != 0) {
-			printf("Unable to use USB %d:%d for fatls\n",
-				au_usb_stor_curr_dev, 1);
-			res = -1;
-			goto xit;
+	for (i = 1; i < 11; i++) {
+		if (fat_register_device(stor_dev, i) != 0) {
+			printf("Unable to use USB %d:%d for fatls\n", au_usb_stor_curr_dev, i);
+			continue;
 		}
-
 		if (file_fat_detectfs() != 0) {
-			printf("file_fat_detectfs failed\n");
+			printf("USB %d: %d file_fat_detectfs failed\n", au_usb_stor_curr_dev, i);
+			continue;
+		}
+		if (filename == NULL)
+			return 0;
+		fat_size(filename, &fsize);
+		if (fsize != 0) {
+			*size = fsize;
+			return 0;
 		}
 	}
- xit:
-	return res;	
+
+	printf("Error: Not Find, Find %d parts\n", parts);
+	return 0;
 }
 
-COMMAND(usbdown, command_usb, "<partition name|flash addr> <download size> <file name> -- download according usb. ");
-void command_usb(int argc, const char **argv)
+static void usb_cmd_stop(void)
 {
-	int ret = -1;
-	char *pbuf = NULL;
-	unsigned int download_size = 0;
+	if (usb_stop() < 0)
+		printf("usb_stop failed\n");
+	au_usb_stor_curr_dev = -1;
+}
 
-	if (argc < 4) {
+COMMAND(usbdump, command_usbdump, "<partition name|flash addr> <file name> <dump size> -- dump according usb. ");
+void command_usbdump(int argc, const char **argv)
+{
+	unsigned long actwrite = 0;
+	unsigned int len, size;
+	char *buf;
+
+	if (argc < 2) {
+		printf("error: parameters not enough(%d).\n", argc);
+		return;
+	}
+
+	len = atoi(argv[2]);
+	buf = malloc(len);
+	if (buf == NULL) {
+		printf("error: malloc failed.\n");
+		goto stop;
+	}
+
+	flash_dump(&argv[1], buf, len);
+	usb_cmd_init(NULL, &size);
+	if (file_fat_write(argv[3], buf, len) == -1)
+		printf("error: file fat write return -1,file(%s) len(%d) actwrite(%d).\n", argv[2], len, actwrite);
+	else
+		printf("actually write file(%s) length 0x%x.\n", argv[2], len);
+	free(buf);
+stop:
+	usb_cmd_stop();
+}
+
+COMMAND(usbdown, command_usbdown, "<partition name|flash addr> <file name> [yaffs|wholebin] -- download according usb. ");
+void command_usbdown(int argc, const char **argv)
+{
+	unsigned int size = 0;
+	char *buf, *tmp;
+
+	if (argc < 3) {
 		printf("error: parameters not enough.\n");
 		return;
 	}
-	
-	usb_cmd_init();
 
-	download_size = atoi(argv[2]);
-	pbuf = malloc(download_size);
-	if (pbuf == NULL) {
-		printf("error: malloc failed.\n");
-		goto exit;
+	usb_cmd_init(argv[2], &size);
+
+	if (strcmp(argv[3], "dtb") == 0) {
+		usb_dtb_buf = malloc(size);
+		if (usb_dtb_buf == NULL)
+			goto nomem;
+		if (file_fat_read(argv[2], usb_dtb_buf, size) == -1) {
+			printf("error: file fat read return -1, please check the file exists.\n");
+			usb_dtb_len = 0;
+		} else {
+			usb_dtb_len = size;
+			printf("actually read file(%s) length 0x%x.\n", argv[2], size);
+		}
+		goto stop;
 	}
 
-	if ((ret = file_fat_read(argv[3], pbuf, download_size)) == -1) {
-		printf("error: file fat read return -1, error.\n");
-		goto exit;
+	buf = malloc(size);
+	if (buf == NULL) {
+nomem:
+		printf("error: malloc failed.\n");
+		goto stop;
+	}
+
+	if (file_fat_read(argv[2], buf, size) == -1) {
+		printf("error: file fat read return -1, please check the file exists.\n");
+		goto out;
+	}
+	printf("actually read file(%s) length 0x%x.\n", argv[2], size);
+
+	if (strcmp(argv[3], "wholebin") == 0 && flash_get_type() != 0)
+		flash_download_wholebin(buf);
+	else if (strcmp(argv[3], "yaffs") == 0 || strcmp(argv[3], "yaffs2") == 0)
+		flash_download(&argv[1], buf, size, 1);
+	else if (usb_dtb_len != 0 && strcmp(argv[3], "kernel") == 0) {
+		tmp = malloc(usb_dtb_len + size);
+		memcpy(tmp, usb_dtb_buf, usb_dtb_len);
+		memcpy(tmp + usb_dtb_len, buf, size);
+		flash_download(&argv[1], tmp, usb_dtb_len + size, 0);
+		printf("allsize : %d = 0x%x\n", usb_dtb_len + size, usb_dtb_len + size);
+		if (tmp)
+			free(tmp);
+		if (usb_dtb_buf)
+			free(usb_dtb_buf);
 	} else
-		printf("actually read file(%s) length 0x%x.\n", argv[3], ret);
-
-	flash_download(&argv[1], pbuf, download_size);
-
-exit:
-	if(pbuf)
-		free(pbuf);
-	return;
+		flash_download(&argv[1], buf, size, 0);
+out:
+	free(buf);
+stop:
+	usb_cmd_stop();
 }
 #endif

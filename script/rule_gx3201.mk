@@ -66,6 +66,7 @@ COBJS-y += common/decompress/decompress.o         \
 
 COBJS-$(ENABLE_TEST) += test/gxloader_test.o
 COBJS-y += stubs_A1-partition.o
+COBJS-y += stubs_E-commands.o
 
 COBJS-$(ENABLE_OTA) += ota/gxota.o \
 		       board/gx3201/panel.o
