@@ -37,19 +37,13 @@ static const struct compress_format {
 	const char *name;
 	decompress_fn decompressor;
 } compressed_formats[] = {
-#ifdef CONFIG_DECOMPRESS_GZIP
-	{ {037, 0213}, "gzip", gunzip },
-	{ {037, 0236}, "gzip", gunzip },
-#endif
-#ifdef CONFIG_DECOMPRESS_BZIP2
-	{ {0x42, 0x5a}, "bzip2", bunzip2 },
-#endif
-#ifdef CONFIG_DECOMPRESS_LZMA
+	{ {0x1f, 0x8b}, "gzip", gunzip },
+	{ {0x1f, 0x9e}, "gzip", gunzip },
+	{ {0x42, 0x5a}, "bzip2", NULL },
 	{ {0x5d, 0x00}, "lzma", unlzma },
-#endif
-#ifdef CONFIG_DECOMPRESS_LZO
-	{ {0x89, 0x4c}, "lzo", unlzo },
-#endif
+	{ {0xfd, 0x37}, "xz", NULL },
+	{ {0x89, 0x4c}, "lzo", NULL },
+	{ {0x02, 0x21}, "lz4", NULL },
 	{ {0, 0}, NULL, NULL }
 };
 
@@ -60,8 +54,11 @@ decompress_fn decompress_method(const unsigned char *inbuf, int len,
 {
 	const struct compress_format *cf;
 
-	if (len < 2)
-		return NULL;	/* Need at least this much... */
+	if (len < 2) {
+		if (name)
+			*name = NULL;
+		return NULL;
+	}
 
 	for (cf = compressed_formats; cf->name; cf++) {
 		if (!memcmp(inbuf, cf->magic, 2))
