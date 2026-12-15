@@ -1762,6 +1762,140 @@ out:
 extern void dcache_flush(void);
 extern void icache_flush(void);
 
+/* CK610 cache configuration handed to the kernel.
+ * Our stage1 (gx3201_start.S) leaves the cache control register CCR (cr18) at
+ * 0x0004007d (bit 18 "double cache line") and the hint register (cr30) at 0x14.
+ * The vendor 4.9 kernel reprograms both from its dtb (ccr = 0x7d, hint = 0x1c),
+ * but mainline never touches them, and with the loader's values it suffers
+ * single-word memory corruption (found with SLUB redzones + memtest). Bisected
+ * on hardware: CCR bit 18 is the cause (0x4007d: 45 SLUB reports; 0x7d with
+ * either hint: 0). Mainline's CK610 cache code works in 16-byte lines, and
+ * with double cache lines each line op only covers half a line. So bootusb
+ * hands over the vendor values; "handoff [ccr] [hint]" overrides them. */
+static unsigned int handoff_ccr = 0x7d;
+static unsigned int handoff_hint = 0x1c;
+
+static unsigned int read_ccr(void)
+{
+	unsigned int v;
+	asm volatile("mfcr %0, cr18" : "=r"(v));
+	return v;
+}
+
+static unsigned int read_hint(void)
+{
+	unsigned int v;
+	asm volatile("mfcr %0, cr30" : "=r"(v));
+	return v;
+}
+
+/* Write back + invalidate both caches (cr17 = 0x33), switch CCR/hint, then
+ * write back + invalidate again, as the cache geometry may have changed. */
+static void handoff_cache_config(void)
+{
+	unsigned int op = 0x33;
+
+	asm volatile("mtcr %0, cr17\n\t"
+		     "mtcr %1, cr30\n\t"
+		     "mtcr %2, cr18\n\t"
+		     "mtcr %0, cr17\n\t"
+		     "sync\n\t"
+		     : : "r"(op), "r"(handoff_hint), "r"(handoff_ccr) : "memory");
+}
+
+/* HDMI console for Linux: a 1920x1080 RGB565 framebuffer on the VPU OSD layer,
+ * set up here and described to the kernel as a "simple-framebuffer" (dts:
+ * reg = <0x13a00000 0x3f4800>, stride 3840, format "r5g6b5", region reserved
+ * no-map). The OSD layer sits above the logo's PIC layer, so this is done at
+ * handoff, not at boot. Same programming as the vendor ncfb driver with its
+ * two display bugs fixed: the anti-flicker filter (a [1/4 1/2 1/4] vertical
+ * blur meant for interlaced SD) is off, and the region starts at x = 0 (ncfb
+ * used 64). For 16 bpp the VPU fetches with byte sequence CDAB_GHEF, which
+ * also applies to the region head, so its words are stored halfword-swapped. */
+#define HANDOFF_FB_PHYS		0x13A00000u
+#define HANDOFF_FB_W		1920u
+#define HANDOFF_FB_H		1080u
+#define HANDOFF_FB_SIZE		(HANDOFF_FB_W * HANDOFF_FB_H * 2)	/* 0x3f4800 */
+#define HANDOFF_OSD_HEAD_PHYS	0x13DF5000u	/* first page after the framebuffer */
+#define UNCACHED(pa)		(0xA0000000u | (pa))
+
+#define VPU_REG(off)		(*(volatile unsigned int *)(0xA4800000u + (off)))
+#define VPU_OSD_CTRL		0x090
+#define VPU_OSD_FIRST_HEAD	0x094
+#define VPU_OSD_VIEW_SIZE	0x098
+#define VPU_OSD_ZOOM		0x09c
+#define VPU_OSD_PHASE_0		0x0a8
+#define VPU_OSD_POSITION	0x0ac
+#define VPU_SYS_PARA		0x0e8
+#define VPU_BUFF_CTRL2		0x0f0
+#define OSD_CTRL_EN		(1u << 0)
+#define OSD_CTRL_ZOOM_MODE_EN_IPS (1u << 25)	/* set for true-colour formats */
+#define OSD_CTRL_ANTI_FLICKER	(1u << 29)
+#define OSD_CTRL_ZOOM_MODE	(1u << 31)	/* vendor sets it with anti-flicker off */
+#define BYTESEQ_CDAB_GHEF	4u
+
+static unsigned int hswap(unsigned int v)
+{
+	return (v << 16) | (v >> 16);
+}
+
+static void handoff_osd_console(void)
+{
+	volatile unsigned int *head = (volatile unsigned int *)UNCACHED(HANDOFF_OSD_HEAD_PHYS);
+	unsigned int v, req;
+
+	VPU_REG(VPU_OSD_CTRL) &= ~OSD_CTRL_EN;
+	memset((void *)UNCACHED(HANDOFF_FB_PHYS), 0, HANDOFF_FB_SIZE);	/* black */
+
+	/* region head: CTRL (RGB565 = colour type 6, mix weight 0x7f, global
+	 * alpha), CLUT ptr, x range, y range, data, next (self), list end +
+	 * baseline (stride in pixels) */
+	head[0] = hswap((6u << 10) | (0x7fu << 16) | (1u << 23));
+	head[1] = 0;
+	head[2] = hswap((HANDOFF_FB_W - 1) << 16);
+	head[3] = hswap((HANDOFF_FB_H - 1) << 16);
+	head[4] = hswap(HANDOFF_FB_PHYS);
+	head[5] = hswap(HANDOFF_OSD_HEAD_PHYS);
+	head[6] = hswap((1u << 31) | HANDOFF_FB_W);
+
+	/* VPU byte sequence for 16 bpp (ncfb VPU_SET_RW_BYTESEQ) */
+	v = VPU_REG(VPU_SYS_PARA);
+	v &= ~((0x3u << 20) | (1u << 28) | (0x7u << 12));
+	v |= ((BYTESEQ_CDAB_GHEF & 3) << 20) | ((BYTESEQ_CDAB_GHEF >> 2) << 28) |
+	     ((BYTESEQ_CDAB_GHEF & 7) << 12);
+	VPU_REG(VPU_SYS_PARA) = v;
+
+	/* fetch request length: width * 2 / 4 rounded down to 128, 128..896 */
+	req = HANDOFF_FB_W * 2 / 4 / 128 * 128;
+	if (req < 128)
+		req = 128;
+	if (req > 896)
+		req = 896;
+	VPU_REG(VPU_BUFF_CTRL2) = (VPU_REG(VPU_BUFF_CTRL2) & ~0x7ffu) | req;
+
+	VPU_REG(VPU_OSD_POSITION) = 0;
+	VPU_REG(VPU_OSD_VIEW_SIZE) = (HANDOFF_FB_H << 16) | HANDOFF_FB_W;
+	VPU_REG(VPU_OSD_ZOOM) = 0x10001000;		/* 1:1 */
+	VPU_REG(VPU_OSD_PHASE_0) = 0x0000ff00;		/* no vertical filter */
+	v = VPU_REG(VPU_OSD_CTRL);
+	v &= ~OSD_CTRL_ANTI_FLICKER;
+	v |= OSD_CTRL_ZOOM_MODE_EN_IPS | OSD_CTRL_ZOOM_MODE;
+	VPU_REG(VPU_OSD_CTRL) = v;
+	VPU_REG(VPU_OSD_FIRST_HEAD) = HANDOFF_OSD_HEAD_PHYS;
+	VPU_REG(VPU_OSD_CTRL) |= OSD_CTRL_EN;
+}
+
+COMMAND(handoff, command_handoff, "[ccr] [hint] -- show/set the CK610 CCR (cr18) and hint (cr30) bootusb hands to the kernel");
+void command_handoff(int argc, const char **argv)
+{
+	if (argc > 1)
+		handoff_ccr = (unsigned int)simple_strtoull(argv[1], NULL, 16);
+	if (argc > 2)
+		handoff_hint = (unsigned int)simple_strtoull(argv[2], NULL, 16);
+	printf("handoff: kernel gets CCR 0x%x hint 0x%x (loader runs with CCR 0x%x hint 0x%x)\n",
+	       handoff_ccr, handoff_hint, read_ccr(), read_hint());
+}
+
 COMMAND(bootusb, command_bootusb, "[kernel] [dtb] -- boot linux from usb, no flashing (default uImage gx6605s.dtb). ");
 void command_bootusb(int argc, const char **argv)
 {
@@ -1824,12 +1958,19 @@ void command_bootusb(int argc, const char **argv)
 	 * (HW-verified). Under the stock loader Linux also finds PIC_CTRL = 0x1040. */
 	*(volatile unsigned int *)0xA4800040 &= ~1u;
 
+	/* 4c. a black 1080p OSD framebuffer for Linux's simple-framebuffer
+	 * (see handoff_osd_console above); the vendor ncfb reprograms it anyway */
+	handoff_osd_console();
+
 	/* 5. push the image out of dcache and drop stale icache lines */
+	printf("Let's Start the kernel (entry 0x%x, dtb 0x%x, CCR 0x%x hint 0x%x)\n",
+	       (unsigned int)dest, BOOTUSB_DTB_ADDR, handoff_ccr, handoff_hint);
 	dcache_flush();
 	icache_flush();
 
-	/* 6. csky abiv1 passes arg0 in r2, arg1 in r3 */
-	printf("Let's Start the kernel (entry 0x%x, dtb 0x%x)\n", (unsigned int)dest, BOOTUSB_DTB_ADDR);
+	/* 6. the cache configuration the kernel expects (see handoff above),
+	 * then jump: csky abiv1 passes arg0 in r2, arg1 in r3 */
+	handoff_cache_config();
 	theKernel = (void (*)(unsigned int, unsigned int))dest;
 	theKernel(BOOTUSB_MAGIC, BOOTUSB_DTB_ADDR);
 	return;
