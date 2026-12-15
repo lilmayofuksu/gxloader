@@ -18,10 +18,13 @@ bootconfig_t g_bootconfig = {
 	.server    = INADDR_FROM_4INTS(0,0,0,0),
 	.dns       = 0x00000000,
 	.domain    = "localdomain.com",
-	/* gx6605s: Linux lives on the USB stick (uImage + gx6605s.dtb on its FAT
-	 * partition), not in a flash KERNEL partition, so autoboot runs bootusb.
-	 * If the stick is missing bootusb prints why and we fall to boot>. */
-	.autocmd   = "bootusb",
+	/* gx6605s: Linux lives on the USB stick's FAT partition, not in a flash
+	 * KERNEL partition, so autoboot runs bootusb. The default is mainline
+	 * (mlr.img + mlr.dtb, rootfs on sda3); the vendor 4.9 kernel is still
+	 * one command away at boot>: plain "bootusb" (uImage + gx6605s.dtb).
+	 * If the stick or the files are missing bootusb prints why and we fall
+	 * to boot>. */
+	.autocmd   = "bootusb mlr.img mlr.dtb",
 	.tftp_port = IPPORT_TFTP,
 	.delay     = CONFIG_BOOTDELAY,
 };
